@@ -1,0 +1,9 @@
+.DS_Store
+
+# RGBDS build artifacts
+*.o
+*.gb
+*.gbc
+*.map
+*.sym
+*.sav
