@@ -5,12 +5,13 @@ SECTION "Header", ROM0[$100]
 
     ds $150 - @, 0
 
-EntryPoint:
+EntryPoint:;background1 for the title , background2 for the game
     call WaitVBlank
     ld a, 0
     ld [rLCDC], a
     ld [rSCX], a
     ld [rSCY], a
+    ld [moves] ,a
 
     ld a, %11111100 ; black and white palette
     ld [rOBP0], a
@@ -20,22 +21,48 @@ EntryPoint:
     call   ResetOAM
     ld     hl, shadowOAM
     call   ResetOAM
-    call   InitializeBackGround
+    ld hl,TILEMAP0
+    call ResetBackground
+    call InitializeTitle
+    ld hl, TILEMAP1
+    call ResetBackground
+    call InitializeGame
+    call ResetLevel1
 
-; LCD on, enable object layer (no background)
+    ld hl, TILEMAP1
+    call CopyGameToBackground
+    
+
+; LCD on, enable object layer and background layer
     ld a, LCDC_ON | LCDC_OBJ_ON | LCDC_BG_ON | LCDC_BLOCK01
     ld [rLCDC], a
+    call SwitchBackground
 
-MainLoop:
-
+TitleLoop:
     call WaitVBlank
-    jp MainLoop
+    jp TitleLoop
 
 SECTION "Functions", ROM0
 
-; Sliding puzzle
-ResetBackground:
-    ld hl, TILEMAP0
+SwitchBackground:
+    ldh a,[rLCDC]
+    xor  %00001000
+    ldh [rLCDC],a
+    ret
+InitializeGame:
+    ld hl,TILEMAP1
+    ld a,22
+    ld [hl+],a
+    ld a,15
+    ld [hl+],a
+    ld a,32
+    ld [hl+],a
+    ld a,15
+    ld [hl+],a
+    ld a,22
+    ld [hl+],a
+    
+ResetBackground:;hl: TILEMAP0 or TILEMAP1
     ld bc, 32 * 32
 .loop:
     ld a, 0
@@ -46,39 +73,75 @@ ResetBackground:
     jr nz, .loop
     ret
 
-InitializeBackGround:
+ResetLevel1:;back to the start of level1 except the background
+    ld a,1
+    ld [level],a
+    add a
+    ld [size],a
+    add a
+    ld [number],a
+    ld hl,puzzle
+    ld de,level1
+    call CopyLevel
+    ld hl,previousPuzzle
+    ld de,level1
+    call CopyLevel
+    ret
+    
+ResetLevel2:
+    ld a,2
+    ld [level],a
+    ld a,3
+    ld [size],a
+    ld a,9
+    ld [number],a
+    ld hl,puzzle
+    ld de,level2
+    call CopyLevel
+    ld hl,previousPuzzle
+    ld de,level2
+    call CopyLevel
+    ret
+    
+ResetLevel3:
+    ld a,3
+    ld [level],a
+    ld a,4
+    ld [size],a
+    ld a,16
+    ld [number],a
+    ld hl,puzzle
+    ld de,level3
+    call CopyLevel
+    ld hl,previousPuzzle
+    ld de,level3
+    call CopyLevel
+    ret
+
+InitializeTitle:
+    ld hl, TILEMAP0
     call ResetBackground
     ld hl, TILEMAP0
-    ld bc, 256 + 6
+    ld bc, 230
     add hl, bc
-    ld a, 29
-    ld [hl+], a
-    ld a, 22
-    ld [hl+], a
-    ld a, 19
-    ld [hl+], a
-    ld a, 14
-    ld [hl+], a
-    ld a, 19
-    ld [hl+], a
-    ld a, 24
-    ld [hl+], a
-    ld a, 17
-    ld [hl+], a
-    ld bc, 25
+    ld de, title1
+    call CopyTitleToBackground
+    ld bc, 57
     add hl, bc
-    ld a, 26
-    ld [hl+], a
-    ld a, 31
-    ld [hl+], a
-    ld a, 36
-    ld [hl+], a
-    ld a, 36
-    ld [hl+], a
-    ld a, 22
-    ld [hl+], a
-    ld a, 15
-    ld [hl+], a
+    ld de, title2
+    call CopyTitleToBackground
+    ret
+
+CopyLevel:;hl :location of level or Previous level, de : start of this level
+
+    ld a,[number] 
+    ld b,a
+.loop:
+    ld a,[de]
+    inc de
+    ld [hl+],a
+    dec b
+    jr nz,.loop
     ret
 
 CopyShadowOAMtoOAM:
@@ -132,11 +195,65 @@ CopyTilesToVRAM:
     or c
     jr nz, .copy
     ret
+    
+CopyTitleToBackground:
+  ld b,7
+.loop
+  ld a,[de]
+  ld[hl+],a
+  inc de
+  dec b
+  jr nz,.loop
+  ret
 
+CopyGameToBackground:
+  ld hl, puzzle
+  ld d,h
+  ld e,l
+  ld bc,194
+  ld hl,TILEMAP1
+  inc hl
+  inc hl
+  inc hl
+  inc hl
+  inc hl
+  ld a,[level]
+  ld [hl],a
+  add hl,bc
+  ld a,[number]
+  ld b, a
+  ld a,[size]
+  ld c,a
+.loop:
+  ld a,[de]
+  inc de
+  ld [hl+],a
+  dec c
+  call z, .nextLine
+  dec b
+  jr nz, .loop
+  ret 
+.nextLine:
+  ld a,b
+  ld bc,28
+  add hl, bc
+  ld b,a
+  ld a,[size]
+  ld c,a
+  cp a,4
+  jr z, .size4
+  cp a,3
+  jr z,.size3
+  inc hl
+.size3
+  inc hl
+.size4
+  ret
+  
+  
 SECTION "Data", ROM0
 Tiles:
     DB $00,$00,$00,$00,$00,$00,$00,$00 ; null
-    DB $00,$3C,$66,$66,$66,$66,$3C,$00 ; 0
     DB $00,$18,$38,$18,$18,$18,$3C,$00 ; 1
     DB $00,$3C,$4E,$0E,$3C,$70,$7E,$00 ; 2
     DB $00,$7C,$0E,$3C,$0E,$0E,$7C,$00 ; 3
@@ -146,6 +263,7 @@ Tiles:
     DB $00,$7E,$06,$0C,$18,$38,$38,$00 ; 7
     DB $00,$3C,$4E,$3C,$4E,$4E,$3C,$00 ; 8
     DB $00,$3C,$4E,$4E,$3E,$0E,$3C,$00 ; 9
+    DB $00,$3C,$66,$66,$66,$66,$3C,$00 ; 0
     DB $3C,$66,$C3,$C3,$FF,$C3,$C3,$00 ; A
     DB $FC,$66,$66,$7C,$66,$66,$FC,$00 ; B
     DB $3C,$66,$C0,$C0,$C0,$66,$3C,$00 ; C
@@ -172,10 +290,134 @@ Tiles:
     DB $C3,$66,$3C,$18,$3C,$66,$C3,$00 ; X
     DB $C3,$66,$3C,$18,$18,$18,$18,$00 ; Y
     DB $FF,$06,$0C,$18,$30,$60,$FF,$00 ; Z
+
+    ; 1
+    DB $00,$00,$00,$00,$07,$01,$01,$01
+    DB $00,$00,$00,$00,$80,$80,$80,$80
+    DB $01,$01,$07,$00,$00,$00,$00,$00
+    DB $80,$80,$C0,$00,$00,$00,$00,$00
+
+TileNumber2:
+    ; 2
+    DB $00,$00,$00,$00,$07,$00,$00,$01
+    DB $00,$00,$00,$00,$80,$C0,$C0,$80
+    DB $03,$06,$07,$00,$00,$00,$00,$00
+    DB $00,$00,$C0,$00,$00,$00,$00,$00
+
+TileNumber3:
+    ; 3
+    DB $00,$00,$00,$00,$07,$00,$00,$03
+    DB $00,$00,$00,$00,$80,$C0,$C0,$80
+    DB $00,$00,$07,$00,$00,$00,$00,$00
+    DB $C0,$C0,$80,$00,$00,$00,$00,$00
+
+TileNumber4:
+    ; 4
+    DB $00,$00,$00,$00,$01,$03,$06,$04
+    DB $00,$00,$00,$00,$80,$80,$80,$80
+    DB $0F,$00,$00,$00,$00,$00,$00,$00
+    DB $E0,$80,$80,$00,$00,$00,$00,$00
+
+TileNumber5:
+    ; 5
+    DB $00,$00,$00,$00,$07,$06,$07,$00
+    DB $00,$00,$00,$00,$C0,$00,$80,$C0
+    DB $00,$00,$07,$00,$00,$00,$00,$00
+    DB $C0,$C0,$80,$00,$00,$00,$00,$00
+
+TileNumber6:
+    ; 6
+    DB $00,$00,$00,$00,$03,$06,$07,$06
+    DB $00,$00,$00,$00,$C0,$00,$80,$C0
+    DB $06,$06,$03,$00,$00,$00,$00,$00
+    DB $40,$C0,$80,$00,$00,$00,$00,$00
+
+TileNumber7:
+    ; 7
+    DB $00,$00,$00,$00,$07,$00,$00,$01
+    DB $00,$00,$00,$00,$C0,$C0,$80,$80
+    DB $01,$03,$03,$00,$00,$00,$00,$00
+    DB $80,$00,$00,$00,$00,$00,$00,$00
+
+TileNumber8:
+    ; 8
+    DB $00,$00,$00,$00,$03,$06,$06,$03
+    DB $00,$00,$00,$00,$80,$C0,$C0,$80
+    DB $06,$06,$07,$00,$00,$00,$00,$00
+    DB $C0,$C0,$C0,$00,$00,$00,$00,$00
+
+TileNumber9:
+    ; 9
+    DB $00,$00,$00,$00,$03,$06,$04,$06
+    DB $00,$00,$00,$00,$80,$C0,$C0,$C0
+    DB $07,$00,$07,$00,$00,$00,$00,$00
+    DB $C0,$C0,$80,$00,$00,$00,$00,$00
+
+TileNumber10:
+    ; 10
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$38,$6C,$44,$44
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $44,$6C,$38,$00,$00,$00,$00,$00
+
+TileNumber11:
+    ; 11
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$78,$18,$18,$18
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $18,$18,$7C,$00,$00,$00,$00,$00
+
+TileNumber12:
+    ; 12
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$78,$0C,$0C,$18
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $30,$60,$7C,$00,$00,$00,$00,$00
+
+TileNumber13:
+    ; 13
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$78,$0C,$0C,$38
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $0C,$0C,$78,$00,$00,$00,$00,$00
+
+TileNumber14:
+    ; 14
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$18,$38,$68,$48
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $FE,$08,$08,$00,$00,$00,$00,$00
+
+TileNumber15:
+    ; 15
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$7C,$60,$78,$0C
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $0C,$0C,$78,$00,$00,$00,$00,$00
+
+TileNumber16:
+    ; 16
+    DB $00,$00,$00,$00,$3C,$0C,$0C,$0C
+    DB $00,$00,$00,$00,$3C,$60,$78,$6C
+    DB $0C,$0C,$3E,$00,$00,$00,$00,$00
+    DB $64,$6C,$38,$00,$00,$00,$00,$00
+
 TilesEnd:
 
+SECTION "Titles",ROM0
+    title1: DB 29,22,19,14,19,24,17
+    title2: DB 26,31,36,36,22,15,0
+    level1: DB 1,2,3,0
+    level2: DB 1,2,3,4,5,6,7,8,0
+    level3: DB 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0
 SECTION "Variables", WRAM0
-select: DS 1
+    size: DS 1
+    number: DS 1
+    level: DS 1
+    moves: DS 1
+    puzzle: DS 16
+    previousPuzzle: DS 16
+    
 
 SECTION "shadowOAM",WRAM0
 shadowOAM: DS 160
