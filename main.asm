@@ -1,32 +1,33 @@
 INCLUDE "hardware.inc"
 
 CHARMAP " ",0
-CHARMAP "A",11
-CHARMAP "B",12
-CHARMAP "C",13
-CHARMAP "D",14
-CHARMAP "E",15
-CHARMAP "F",16
-CHARMAP "G",17
-CHARMAP "H",18
-CHARMAP "I",19
-CHARMAP "J",20
-CHARMAP "K",21
-CHARMAP "L",22
-CHARMAP "M",23
-CHARMAP "N",24
-CHARMAP "O",25
-CHARMAP "P",26
-CHARMAP "Q",27
-CHARMAP "R",28
-CHARMAP "S",29
-CHARMAP "T",30
-CHARMAP "U",31
-CHARMAP "V",32
-CHARMAP "W",33
-CHARMAP "X",34
-CHARMAP "Y",35
-CHARMAP "Z",36
+CHARMAP "+",11
+CHARMAP "A",12
+CHARMAP "B",13
+CHARMAP "C",14
+CHARMAP "D",15
+CHARMAP "E",16
+CHARMAP "F",17
+CHARMAP "G",18
+CHARMAP "H",19
+CHARMAP "I",20
+CHARMAP "J",21
+CHARMAP "K",22
+CHARMAP "L",23
+CHARMAP "M",24
+CHARMAP "N",25
+CHARMAP "O",26
+CHARMAP "P",27
+CHARMAP "Q",28
+CHARMAP "R",29
+CHARMAP "S",30
+CHARMAP "T",31
+CHARMAP "U",32
+CHARMAP "V",33
+CHARMAP "W",34
+CHARMAP "X",35
+CHARMAP "Y",36
+CHARMAP "Z",37
 
 
 
@@ -58,16 +59,15 @@ EntryPoint:;background1 for the title , background2 for the game
     ld hl, TILEMAP1
     call ResetBackground
     call InitializeGame
-    call ResetLevel1
-
-    ld hl, TILEMAP1
-    call CopyGameToBackground
     
 
 ; LCD on, enable object layer and background layer
     ld a, LCDC_ON | LCDC_OBJ_ON | LCDC_BG_ON | LCDC_BLOCK01
     ld [rLCDC], a
     call SwitchBackground
+    call ResetLevel3
+    call WaitVBlank
+    call InitializePuzzle
 
 TitleLoop:
     call WaitVBlank
@@ -75,23 +75,11 @@ TitleLoop:
 
 SECTION "Functions", ROM0
 
-SwitchBackground:
-    ldh a,[rLCDC]
-    xor  %00001000
-    ldh [rLCDC],a
-    ret
 InitializeGame:
     ld hl,TILEMAP1
-    ld a,22
-    ld [hl+],a
-    ld a,15
-    ld [hl+],a
-    ld a,32
-    ld [hl+],a
-    ld a,15
-    ld [hl+],a
-    ld a,22
-    ld [hl+],a
+    ld de,line_LEVEL
+    call CopyLineToBackground
+    ret
     
 ResetBackground:;hl: TILEMAP0 or TILEMAP1
     ld bc, 32 * 32
@@ -104,6 +92,7 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     jr nz, .loop
     ret
 
+    
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
     ld [level],a
@@ -117,6 +106,43 @@ ResetLevel1:;back to the start of level1 except the background
     ld hl,previousPuzzle
     ld de,level1
     call CopyLevel
+    ld hl,TILEMAP1
+    ld de ,5
+    add hl,de
+    call WaitVBlank
+    
+    ld [hl],1
+    ld de, 163
+    add hl,de
+    ld de,level1
+     ; ===== Puzzle Row 1 =====
+    push de
+    ld b,PUZZLE_TOP
+    ld c,2
+    call ResetLineToBackground
+    pop de
+    call .nextLine
+    ld b,PUZZLE_BOTTOM
+    ld c,2
+    call ResetLineToBackground
+    call .nextLine
+    
+    ; ===== Puzzle Row 2 =====
+    push de
+    ld b,PUZZLE_TOP
+    ld c,2
+    call ResetLineToBackground
+    pop de
+    call .nextLine
+    ld b,PUZZLE_BOTTOM
+    ld c,2
+    call ResetLineToBackground
+    call .nextLine
+  
+    ret
+.nextLine:
+    ld bc,28
+    add hl,bc
     ret
     
 ResetLevel2:
@@ -132,21 +158,185 @@ ResetLevel2:
     ld hl,previousPuzzle
     ld de,level2
     call CopyLevel
+    ld hl,TILEMAP1
+    ld de ,5
+    add hl,de
+    ld de, level2
+    call WaitVBlank
+    
+    ld [hl],2
+    ld de, 163
+    add hl,de
+    ld de,level2
+    ; ===== Puzzle Row 1 =====
+    push de
+    ld b,PUZZLE_TOP
+    ld c,3
+    call ResetLineToBackground
+    pop de
+    call .nextLine
+    ld b,PUZZLE_BOTTOM
+    ld c,3
+    call ResetLineToBackground
+    call .nextLine
+    
+    ; ===== Puzzle Row 2 =====
+    push de
+    ld b,PUZZLE_TOP
+    ld c,3
+    call ResetLineToBackground
+    pop de
+    call .nextLine
+    ld b,PUZZLE_BOTTOM
+    ld c,3
+    call ResetLineToBackground
+    call .nextLine
+    ; ===== Puzzle Row 3 =====
+    push de
+    ld b,PUZZLE_TOP
+    ld c,3
+    call ResetLineToBackground
+    pop de
+    call .nextLine
+    ld b,PUZZLE_BOTTOM
+    ld c,3
+    call ResetLineToBackground
+    call .nextLine
+ 
     ret
+.nextLine:
+    ld bc,26
+    add hl,bc
+    ret
+    
+  
     
 ResetLevel3:
     ld a,3
     ld [level],a
+
     ld a,4
     ld [size],a
+    
     ld a,16
     ld [number],a
+
     ld hl,puzzle
     ld de,level3
     call CopyLevel
+
     ld hl,previousPuzzle
     ld de,level3
     call CopyLevel
+
+    ld hl,TILEMAP1
+    ld de,5
+    add hl,de
+
+    ld de,level3
+
+    call WaitVBlank
+    
+    ld [hl],3
+    ld de, 163
+    add hl,de
+    ld de,level3
+
+    ; ===== Puzzle Row 1 =====
+
+    push de
+    ld b,PUZZLE_TOP
+    ld c,4
+    call ResetLineToBackground
+    pop de
+
+    call .nextLine
+
+    ld b,PUZZLE_BOTTOM
+    ld c,4
+    call ResetLineToBackground
+
+    call .nextLine
+
+    ; ===== Puzzle Row 2 =====
+
+    push de
+    ld b,PUZZLE_TOP
+    ld c,4
+    call ResetLineToBackground
+    pop de
+
+    call .nextLine
+
+    ld b,PUZZLE_BOTTOM
+    ld c,4
+    call ResetLineToBackground
+
+    call .nextLine
+
+    ; ===== Puzzle Row 3 =====
+
+    push de
+    ld b,PUZZLE_TOP
+    ld c,4
+    call ResetLineToBackground
+    pop de
+
+    call .nextLine
+
+    ld b,PUZZLE_BOTTOM
+    ld c,4
+    call ResetLineToBackground
+
+    call .nextLine
+
+    ; ===== Puzzle Row 4 =====
+
+    push de
+    ld b,PUZZLE_TOP
+    ld c,4
+    call ResetLineToBackground
+    pop de
+
+    call .nextLine
+
+    ld b,PUZZLE_BOTTOM
+    ld c,4
+    call ResetLineToBackground
+
+    call .nextLine
+
+    ret
+
+.nextLine:
+    ld bc,24
+    add hl,bc
+    ret
+    
+
+
+ResetLineToBackground:
+    ; B = PUZZLE_TOP or PUZZLE_BOTTOM
+    ; C = size of the map 
+    ; DE = location of the map
+    ; HL = the place in the background
+
+.loop:
+    ld a,[de]
+    inc de
+
+    add a
+    add a
+
+    add b
+    ld [hl+],a
+
+    inc a
+    ld [hl+],a
+
+    dec c
+    jr nz,.loop
+
     ret
 
 InitializeTitle:
@@ -156,11 +346,11 @@ InitializeTitle:
     ld bc, 230
     add hl, bc
     ld de, title1
-    call CopyTitleToBackground
+    call CopyLineToBackground
     ld bc, 57
     add hl, bc
     ld de, title2
-    call CopyTitleToBackground
+    call CopyLineToBackground
     ret
 
 CopyLevel:;hl :location of level or Previous level, de : start of this level
@@ -172,6 +362,24 @@ CopyLevel:;hl :location of level or Previous level, de : start of this level
     inc de
     ld [hl+],a
     dec b
+    jr nz,.loop
+    ret
+    
+InitializePuzzle:
+    ld hl,TILEMAP1
+    ld de ,168
+    add hl,de
+    ld de,32-8
+    ld a,0
+    ld b,8
+    ld c,8
+.loop:
+    ld [hl+],a
+    dec b
+    jr nz,.loop
+    add hl,de
+    ld b,8
+    dec c
     jr nz,.loop
     ret
 
@@ -227,7 +435,7 @@ CopyTilesToVRAM:
     jr nz, .copy
     ret
     
-CopyTitleToBackground:
+CopyLineToBackground:;de: the line need to be copy  hl:the position in the background
   ld b,7
 .loop
   ld a,[de]
@@ -237,49 +445,12 @@ CopyTitleToBackground:
   jr nz,.loop
   ret
 
-CopyGameToBackground:
-  ld hl, puzzle
-  ld d,h
-  ld e,l
-  ld bc,194
-  ld hl,TILEMAP1
-  inc hl
-  inc hl
-  inc hl
-  inc hl
-  inc hl
-  ld a,[level]
-  ld [hl],a
-  add hl,bc
-  ld a,[number]
-  ld b, a
-  ld a,[size]
-  ld c,a
-.loop:
-  ld a,[de]
-  inc de
-  ld [hl+],a
-  dec c
-  call z, .nextLine
-  dec b
-  jr nz, .loop
-  ret 
-.nextLine:
-  ld a,b
-  ld bc,28
-  add hl, bc
-  ld b,a
-  ld a,[size]
-  ld c,a
-  cp a,4
-  jr z, .size4
-  cp a,3
-  jr z,.size3
-  inc hl
-.size3
-  inc hl
-.size4
-  ret
+
+SwitchBackground:
+    ldh a,[rLCDC]
+    xor  %00001000
+    ldh [rLCDC],a
+    ret
   
   
 SECTION "Data", ROM0
@@ -295,6 +466,7 @@ Tiles:
     DB $00,$3C,$4E,$3C,$4E,$4E,$3C,$00 ; 8
     DB $00,$3C,$4E,$4E,$3E,$0E,$3C,$00 ; 9
     DB $00,$3C,$66,$66,$66,$66,$3C,$00 ; 0
+    DB $00,$18,$18,$7E,$7E,$18,$18,$00 ; +
     DB $3C,$66,$C3,$C3,$FF,$C3,$C3,$00 ; A
     DB $FC,$66,$66,$7C,$66,$66,$FC,$00 ; B
     DB $3C,$66,$C0,$C0,$C0,$66,$3C,$00 ; C
@@ -321,6 +493,13 @@ Tiles:
     DB $C3,$66,$3C,$18,$3C,$66,$C3,$00 ; X
     DB $C3,$66,$3C,$18,$18,$18,$18,$00 ; Y
     DB $FF,$06,$0C,$18,$30,$60,$FF,$00 ; Z
+
+PuzzleTiles:
+    ; 0
+    DB $FF,$80,$80,$80,$80,$80,$80,$80
+    DB $FF,$01,$01,$01,$01,$01,$01,$01
+    DB $80,$80,$80,$80,$80,$80,$80,$FF
+    DB $01,$01,$01,$01,$01,$01,$01,$FF
 
     ; 1
     DB $FF,$80,$80,$80,$87,$81,$81,$81
@@ -426,12 +605,16 @@ Tiles:
 
 TilesEnd:
 
+DEF PUZZLE_TOP EQU (PuzzleTiles - Tiles) / 8
+DEF PUZZLE_BOTTOM EQU PUZZLE_TOP + 2
+
 SECTION "Titles",ROM0
-    title1: DB 29,22,19,14,19,24,17
-    title2: DB 26,31,36,36,22,15,0
+    title1: DB "SLIDING"
+    title2: DB "PUZZLE "
     level1: DB 1,2,3,0
     level2: DB 1,2,3,4,5,6,7,8,0
     level3: DB 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0
+    line_LEVEL: DB "LEVEL  "
 SECTION "Variables", WRAM0
     size: DS 1
     number: DS 1
