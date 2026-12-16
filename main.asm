@@ -158,6 +158,14 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     jr nz, .loop
     ret
     
+; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
+DEF LEVEL1_X EQU 10 - 2
+DEF LEVEL1_Y EQU 9 - 2
+DEF LEVEL2_X EQU 10 - 3
+DEF LEVEL2_Y EQU 9 - 3
+DEF LEVEL3_X EQU 10 - 4
+DEF LEVEL3_Y EQU 9 - 4
+
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
     ld [level],a
@@ -165,23 +173,18 @@ ResetLevel1:;back to the start of level1 except the background
     ld [size],a
     add a
     ld [number],a
-    ld a,16+5*8
+    ld a,8 + LEVEL1_X * 8
+    ld [Xposition],a
+    ld a,16 + LEVEL1_Y * 8
     ld [Yposition],a
-    ld a,8+8*8
-    ld[Xposition],a
     ld hl,puzzle
     ld de,level1
     call CopyLevel
-    ld de,level1
-    call CopyLevel
-    ld hl,TILEMAP1
-    ld de ,5
-    add hl,de
+
+    ld hl,TILEMAP1 + 5
     call WaitVBlank
-    
     ld [hl],1
-    ld de, 163
-    add hl,de
+    ld hl,TILEMAP1 + LEVEL1_Y * 32 + LEVEL1_X
     ld de,level1
     ; ===== Puzzle Row 1 =====
     push de
@@ -221,20 +224,18 @@ ResetLevel2:
     ld [size],a
     ld a,9
     ld [number],a
+    ld a,8 + LEVEL2_X * 8
+    ld [Xposition],a
+    ld a,16 + LEVEL2_Y * 8
+    ld [Yposition],a
     ld hl,puzzle
     ld de,level2
     call CopyLevel
-    ld de,level2
-    call CopyLevel
-    ld hl,TILEMAP1
-    ld de ,5
-    add hl,de
-    ld de, level2
+
+    ld hl,TILEMAP1 + 5
     call WaitVBlank
-    
     ld [hl],2
-    ld de, 163
-    add hl,de
+    ld hl,TILEMAP1 + LEVEL2_Y * 32 + LEVEL2_X
     ld de,level2
     ; ===== Puzzle Row 1 =====
     push de
@@ -288,27 +289,19 @@ ResetLevel3:
     
     ld a,16
     ld [number],a
-
+    ld a,8 + LEVEL3_X * 8
+    ld [Xposition],a
+    ld a,16 + LEVEL3_Y * 8
+    ld [Yposition],a
     ld hl,puzzle
     ld de,level3
     call CopyLevel
 
-    ld de,level3
-    call CopyLevel
-
-    ld hl,TILEMAP1
-    ld de,5
-    add hl,de
-
-    ld de,level3
-
+    ld hl,TILEMAP1 + 5
     call WaitVBlank
-    
     ld [hl],3
-    ld de, 163
-    add hl,de
+    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
     ld de,level3
-
     ; ===== Puzzle Row 1 =====
 
     push de
@@ -440,9 +433,8 @@ CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
     ret
     
 ResetPuzzle:
-    ld hl,TILEMAP1
-    ld de ,168
-    add hl,de
+    ; Clear the largest board area, including all smaller boards.
+    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
     ld de,32-8
     ld a,0
     ld b,8
