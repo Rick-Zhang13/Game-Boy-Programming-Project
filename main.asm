@@ -31,7 +31,6 @@ CHARMAP "Z",37
 
 
 
-
 SECTION "Header", ROM0[$100]
     jp EntryPoint
 
@@ -43,8 +42,8 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rLCDC], a
     ld [rSCX], a
     ld [rSCY], a
-    ld [moves] ,a
-
+  ld [moves],a
+    
     ld a, %11111100 ; black and white palette
     ld [rOBP0], a
 
@@ -64,20 +63,87 @@ EntryPoint:;background1 for the title , background2 for the game
 ; LCD on, enable object layer and background layer
     ld a, LCDC_ON | LCDC_OBJ_ON | LCDC_BG_ON | LCDC_BLOCK01
     ld [rLCDC], a
-    call SwitchBackground
-    call ResetLevel3
-    call WaitVBlank
-    call InitializePuzzle
-
+    
 TitleLoop:
+    
+    call readKeys
+    ld a,c
+    bit  3,a
+    jp nz,ChangeToLevel1
     call WaitVBlank
-    jp TitleLoop
+    jr TitleLoop
+   
+    
+Level1Loop:
+    call readKeys
+    
+    ld a,c
+    bit 3,a
+    jp nz,ChangeToTitle
+    
+    ld a,c
+    bit 1,a
+    call nz,ResetLevel1
+    
+    ld a,c
+    bit 0,a
+    call WaitVBlank
+    jr Level1Loop
+    
+SolvedLevel1Loop:
+    call readKeys
+    ld a,c
+    bit 3,a
+    jp nz,ChangeToTitle
+    
+    ld a,c
+    bit 0,a
+    jp nz,ChangeToLevel2
+    
+    ld a,c
+    bit 1,a
+    jr nz,.restart
+    
+    jr SolvedLevel1Loop
+.restart:
+    call ResetLevel1
+    jr Level1Loop
+    
+Level2Loop:
+    jr Level2Loop
+Level3Loop:
+    jr Level3Loop
+Level4Loop:
+    jr Level4Loop
+EndLoop:
+    jr EndLoop
+    
+
 
 SECTION "Functions", ROM0
+ChangeToTitle:
+  ld a,0
+  ld [moves],a
+  call WaitVBlank
+  call SwitchBackground
+  jp TitleLoop
 
+ChangeToLevel1:
+  call ResetLevel1
+  call WaitVBlank
+  call SwitchBackground
+  jp Level1Loop
+  
+ChangeToLevel2: 
+  call WaitVBlank
+  call ResetPuzzle
+  call ResetLevel2
+  jp Level2Loop
+  
 InitializeGame:
     ld hl,TILEMAP1
     ld de,line_LEVEL
+    ld b,5
     call CopyLineToBackground
     ret
     
@@ -91,7 +157,6 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     or c
     jr nz, .loop
     ret
-
     
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
@@ -100,10 +165,13 @@ ResetLevel1:;back to the start of level1 except the background
     ld [size],a
     add a
     ld [number],a
+    ld a,16+5*8
+    ld [Yposition],a
+    ld a,8+8*8
+    ld[Xposition],a
     ld hl,puzzle
     ld de,level1
     call CopyLevel
-    ld hl,previousPuzzle
     ld de,level1
     call CopyLevel
     ld hl,TILEMAP1
@@ -115,7 +183,7 @@ ResetLevel1:;back to the start of level1 except the background
     ld de, 163
     add hl,de
     ld de,level1
-     ; ===== Puzzle Row 1 =====
+    ; ===== Puzzle Row 1 =====
     push de
     ld b,PUZZLE_TOP
     ld c,2
@@ -144,7 +212,8 @@ ResetLevel1:;back to the start of level1 except the background
     ld bc,28
     add hl,bc
     ret
-    
+   
+
 ResetLevel2:
     ld a,2
     ld [level],a
@@ -155,7 +224,6 @@ ResetLevel2:
     ld hl,puzzle
     ld de,level2
     call CopyLevel
-    ld hl,previousPuzzle
     ld de,level2
     call CopyLevel
     ld hl,TILEMAP1
@@ -225,7 +293,6 @@ ResetLevel3:
     ld de,level3
     call CopyLevel
 
-    ld hl,previousPuzzle
     ld de,level3
     call CopyLevel
 
@@ -327,8 +394,8 @@ ResetLineToBackground:
 
     add a
     add a
-
     add b
+    
     ld [hl+],a
 
     inc a
@@ -346,14 +413,21 @@ InitializeTitle:
     ld bc, 230
     add hl, bc
     ld de, title1
+    ld b, 7
     call CopyLineToBackground
     ld bc, 57
     add hl, bc
     ld de, title2
+    ld b, 6
+    call CopyLineToBackground
+    ld bc, 57+32+28+3
+    add hl, bc
+    ld de,line_PRESS_START
+    ld b,12
     call CopyLineToBackground
     ret
 
-CopyLevel:;hl :location of level or Previous level, de : start of this level
+CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
 
     ld a,[number] 
     ld b,a
@@ -365,7 +439,7 @@ CopyLevel:;hl :location of level or Previous level, de : start of this level
     jr nz,.loop
     ret
     
-InitializePuzzle:
+ResetPuzzle:
     ld hl,TILEMAP1
     ld de ,168
     add hl,de
@@ -383,42 +457,8 @@ InitializePuzzle:
     jr nz,.loop
     ret
 
-CopyShadowOAMtoOAM:
-    ld hl, shadowOAM
-    ld de, STARTOF(OAM)
-    ; ld b, OBJCOUNT
-.loop:
-    ld a, [hl+]
-    ld [de], a
-    inc e
-    ld a, [hl+]
-    ld [de], a
-    inc e
-    ld a, [hl+]
-    ld [de], a
-    inc e
-    ld a, [hl+]
-    ld [de], a
-    inc e
-    dec b
-    jr nz, .loop
-    ret
 
-WaitVBlank:
-    ld a, [rLY]
-    cp 144
-    jr nz, WaitVBlank
-    ret
 
-ResetOAM:
-; input: HL: location of OAM or Shadow OAM
-    ld b, 40 * 4
-    ld a, 0
-.loop:
-    ld [hl+], a
-    dec b
-    jr nz, .loop
-    ret
 
 CopyTilesToVRAM:
     ld de, Tiles
@@ -435,8 +475,7 @@ CopyTilesToVRAM:
     jr nz, .copy
     ret
     
-CopyLineToBackground:;de: the line need to be copy  hl:the position in the background
-  ld b,7
+CopyLineToBackground:;de: the line need to be copy  hl:the position in the background ;b the size of the line
 .loop
   ld a,[de]
   ld[hl+],a
@@ -451,6 +490,79 @@ SwitchBackground:
     xor  %00001000
     ldh [rLCDC],a
     ret
+   
+WaitVBlank:
+    ld a, [rLY]
+    cp 144
+    jr nz, WaitVBlank
+    ret
+
+CopyShadowOAMtoOAM:
+  ld hl, shadowOAM
+  ld de, STARTOF(OAM)
+  ld b, 4
+.loop:
+  ld a,[hl+]
+  ld [de],a
+  inc e
+  ld a,[hl+]
+  ld [de],a
+  inc e
+  ld a,[hl+]
+  ld [de],a
+  inc e
+  ld a,[hl+]
+  ld [de],a
+  inc e
+  dec b
+  jr nz, .loop
+  ret    
+    
+ResetOAM:
+; input: HL: location of OAM or Shadow OAM
+    ld b, 40 * 4
+    ld a, 0
+.loop:
+    ld [hl+], a
+    dec b
+    jr nz, .loop
+    ret
+;---------------------------------------------------------------------
+readKeys:
+;---------------------------------------------------------------------
+; Output:
+; b : raw state:   pressing key triggers given action continuously
+;                  as long as it is pressed
+; c : rising edge: pressing key triggers given action only once,
+;                  key must be released and pressed again
+; Requires to define variables `previous` and `current`
+  ld    a,$20
+  ldh   [rP1],a   
+  ldh   a,[rP1] :: ldh a,[rP1]
+  cpl
+  and   $0F         ; lower nibble has down, up, left, right
+  swap	a           ; becomes high nibble
+  ld	b,a
+  ld    a,$10
+  ldh   [rP1],a
+  ldh   a,[rP1] :: ldh a,[rP1] :: ldh a,[rP1]
+  ldh   a,[rP1] :: ldh a,[rP1] :: ldh a,[rP1]
+  cpl
+  and   $0F         ; lower nibble has start, select, B, A
+  or    b
+  ld    b,a
+
+  ld    a,[previous]  ; load previous state
+  xor   b	      ; result will be 0 if it's the same as current read
+  and   b	      ; keep buttons that were pressed during this read only
+  ld    [current],a   ; store result in "current" variable and c register
+  ld    c,a
+  ld    a,b           ; current state will be previous in next read
+  ld    [previous],a
+
+  ld    a,$30         ; reset rP1
+  ldh   [rP1],a
+  ret
   
   
 SECTION "Data", ROM0
@@ -500,102 +612,76 @@ PuzzleTiles:
     DB $FF,$01,$01,$01,$01,$01,$01,$01
     DB $80,$80,$80,$80,$80,$80,$80,$FF
     DB $01,$01,$01,$01,$01,$01,$01,$FF
-
     ; 1
     DB $FF,$80,$80,$80,$87,$81,$81,$81
     DB $FF,$01,$01,$01,$81,$81,$81,$81
     DB $81,$81,$87,$80,$80,$80,$80,$FF
     DB $81,$81,$C1,$01,$01,$01,$01,$FF
-
     ; 2
     DB $FF,$80,$80,$80,$87,$80,$80,$81
     DB $FF,$01,$01,$01,$81,$C1,$C1,$81
     DB $83,$86,$87,$80,$80,$80,$80,$FF
     DB $01,$01,$C1,$01,$01,$01,$01,$FF
-
     ; 3
     DB $FF,$80,$80,$80,$87,$80,$80,$83
     DB $FF,$01,$01,$01,$81,$C1,$C1,$81
     DB $80,$80,$87,$80,$80,$80,$80,$FF
     DB $C1,$C1,$81,$01,$01,$01,$01,$FF
-
-
     ; 4
     DB $FF,$80,$80,$80,$81,$83,$86,$84
     DB $FF,$01,$01,$01,$81,$81,$81,$81
     DB $8F,$80,$80,$80,$80,$80,$80,$FF
     DB $E1,$81,$81,$01,$01,$01,$01,$FF
-
-
     ; 5
     DB $FF,$80,$80,$80,$87,$86,$87,$80
     DB $FF,$01,$01,$01,$C1,$01,$81,$C1
     DB $80,$80,$87,$80,$80,$80,$80,$FF
     DB $C1,$C1,$81,$01,$01,$01,$01,$FF
-
-
     ; 6
     DB $FF,$80,$80,$80,$83,$86,$87,$86
     DB $FF,$01,$01,$01,$C1,$01,$81,$C1
     DB $86,$86,$83,$80,$80,$80,$80,$FF
     DB $41,$C1,$81,$01,$01,$01,$01,$FF
-
-
     ; 7
     DB $FF,$80,$80,$80,$87,$80,$80,$81
     DB $FF,$01,$01,$01,$C1,$C1,$81,$81
     DB $81,$83,$83,$80,$80,$80,$80,$FF
     DB $81,$01,$01,$01,$01,$01,$01,$FF
-
-
     ; 8
     DB $FF,$80,$80,$80,$83,$86,$86,$83
     DB $FF,$01,$01,$01,$81,$C1,$C1,$81
     DB $86,$86,$87,$80,$80,$80,$80,$FF
     DB $C1,$C1,$C1,$01,$01,$01,$01,$FF
-
-
     ; 9
     DB $FF,$80,$80,$80,$83,$86,$84,$86
     DB $FF,$01,$01,$01,$81,$C1,$C1,$C1
     DB $87,$80,$87,$80,$80,$80,$80,$FF
     DB $C1,$C1,$81,$01,$01,$01,$01,$FF
-
-
     ; 10
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$39,$6D,$45,$45
     DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
     DB $45,$6D,$39,$01,$01,$01,$01,$FF
-
-
     ; 11
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$79,$19,$19,$19
     DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
     DB $19,$19,$7D,$01,$01,$01,$01,$FF
-
-
     ; 12
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$79,$0D,$0D,$19
     DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
     DB $31,$61,$7D,$01,$01,$01,$01,$FF
-
-
     ; 13
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$79,$0D,$0D,$39
     DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
     DB $0D,$0D,$79,$01,$01,$01,$01,$FF
-
-
     ; 14
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$19,$39,$69,$49
     DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
     DB $FF,$09,$09,$01,$01,$01,$01,$FF
-
     ; 15
     DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
     DB $FF,$01,$01,$01,$7D,$61,$79,$0D
@@ -605,23 +691,31 @@ PuzzleTiles:
 
 TilesEnd:
 
-DEF PUZZLE_TOP EQU (PuzzleTiles - Tiles) / 8
+DEF PUZZLE_TOP EQU 38
 DEF PUZZLE_BOTTOM EQU PUZZLE_TOP + 2
 
 SECTION "Titles",ROM0
     title1: DB "SLIDING"
     title2: DB "PUZZLE "
-    level1: DB 1,2,3,0
+    level1: DB 3,2,1,0
     level2: DB 1,2,3,4,5,6,7,8,0
     level3: DB 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0
-    line_LEVEL: DB "LEVEL  "
+    line_LEVEL: DB "LEVEL"
+    line_PRESS_START: DB "PRESS  START"
+    line_UNDO: DB "UNDO"
+    line_SOLVED: DB "SOLVED"
+
 SECTION "Variables", WRAM0
+    previous: DS 1
+    current: DS 1
     size: DS 1
     number: DS 1
     level: DS 1
     moves: DS 1
     puzzle: DS 16
-    previousPuzzle: DS 16
+    Xposition: DS 1
+    Yposition: DS 1
+    previousStep: DS 1
     
 
 SECTION "shadowOAM",WRAM0
