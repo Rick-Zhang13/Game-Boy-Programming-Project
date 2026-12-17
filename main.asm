@@ -72,11 +72,15 @@ TitleLoop:
     jp nz,ChangeToLevel1
     call WaitVBlank
     jr TitleLoop
-   
     
+ChangeToLevel1:
+  call ResetLevel1
+  call WaitVBlank
+  call SwitchBackground
+  jp Level1Loop
+  
 Level1Loop:
     call readKeys
-    
     ld a,c
     bit 3,a
     jp nz,ChangeToTitle
@@ -87,8 +91,20 @@ Level1Loop:
     
     ld a,c
     bit 0,a
+    jp nz, ChangeToSolvedLevel1
     call WaitVBlank
     jr Level1Loop
+    
+ChangeToSolvedLevel1:
+  ld hl,TILEMAP1
+  ld de,32*3+7
+  add hl,de
+  ld de,line_SOLVED
+  ld b,6
+  call WaitVBlank
+  call CopyLineToBackground
+  jp SolvedLevel1Loop
+  
     
 SolvedLevel1Loop:
     call readKeys
@@ -109,6 +125,12 @@ SolvedLevel1Loop:
     call ResetLevel1
     jr Level1Loop
     
+ChangeToLevel2: 
+  call WaitVBlank
+  call ResetPuzzle
+  call ResetLevel2
+  jp Level2Loop
+    
 Level2Loop:
     jr Level2Loop
 Level3Loop:
@@ -118,9 +140,6 @@ Level4Loop:
 EndLoop:
     jr EndLoop
     
-
-
-SECTION "Functions", ROM0
 ChangeToTitle:
   ld a,0
   ld [moves],a
@@ -128,17 +147,13 @@ ChangeToTitle:
   call SwitchBackground
   jp TitleLoop
 
-ChangeToLevel1:
-  call ResetLevel1
-  call WaitVBlank
-  call SwitchBackground
-  jp Level1Loop
-  
-ChangeToLevel2: 
-  call WaitVBlank
-  call ResetPuzzle
-  call ResetLevel2
-  jp Level2Loop
+SECTION "Functions", ROM0
+
+
+
+
+
+
   
 InitializeGame:
     ld hl,TILEMAP1
@@ -157,6 +172,21 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     or c
     jr nz, .loop
     ret
+    
+CheckSolved:;z if Solved, nz if not Solved 
+  ld a,[number]
+  dec a
+  ld b,a
+  ld hl,puzzle
+  ld c,1
+.loop:
+  ld a,[hl+]
+  cp a,c
+  ret nz
+  inc c
+  dec b
+  jr nz,.loop
+  ret
     
 ; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
 DEF LEVEL1_X EQU 10 - 2
@@ -277,9 +307,7 @@ ResetLevel2:
     ld bc,26
     add hl,bc
     ret
-    
   
-    
 ResetLevel3:
     ld a,3
     ld [level],a
@@ -448,8 +476,6 @@ ResetPuzzle:
     dec c
     jr nz,.loop
     ret
-
-
 
 
 CopyTilesToVRAM:
