@@ -159,10 +159,10 @@ SolvedLoop:
     ld a,[level]
     inc a
     ld [level],a
-    cp 4
-    call z,GenerateRandomLevel4
     cp 5
     jp z,.ChangeToEnd
+    cp 4
+    call z,GenerateRandomLevel4
     jp InitLevel
 .ChangeToEnd:
     call WaitVBlank
@@ -211,21 +211,24 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     jr nz, .loop
     ret
     
-CheckSolved:;z if Solved, nz if not Solved 
-  ld a,[number]
-  dec a
-  ld b,a
-  ld hl,puzzle
-  ld c,1
+; Return Z if puzzle contains 1 to number - 1 followed by 0, NZ otherwise.
+CheckSolved:
+    ld a,[number]
+    dec a
+    ld b,a
+    ld hl,puzzle
+    ld c,1
 .loop:
-  ld a,[hl+]
-  cp a,c
-  ret nz
-  inc c
-  dec b
-  jr nz,.loop
-  ret
-    
+    ld a,[hl+]
+    cp c
+    ret nz
+    inc c
+    dec b
+    jr nz,.loop
+    ld a,[hl]
+    or a
+    ret
+
 ; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
 DEF LEVEL1_X EQU 10 - 2
 DEF LEVEL1_Y EQU 9 - 2
@@ -367,7 +370,8 @@ DrawPuzzle:
     ret
     
 GenerateRandomLevel4:
-  GenerateRandomPuzzle:
+    ld a,16
+    ld [number],a
     ; 1) 先用终局（level3 就是 1..15,0）填满 puzzle
     ld hl,puzzle
     ld de,level3
@@ -402,7 +406,7 @@ GenerateRandomLevel4:
     ld a,[emptyPos]
     cp 15
     jr nz,.more
-    call IsSolved
+    call CheckSolved
     jr nz,.done             ; 不是终局 → 可以收工
 .more
     call RandomStep
@@ -513,23 +517,6 @@ NextDirection:
     swap a
     and 3
     ret
-
-; 终局判定；是终局时返回 Z=1
-IsSolved:
-    ld hl,puzzle
-    ld d,1
-.loop
-    ld a,[hl+]
-    cp d
-    ret nz
-    inc d
-    ld a,d
-    cp 16
-    jr nz,.loop
-    ld a,[hl]
-    or a
-    ret
-
 
 ResetLineToBackground:
     ; B = PUZZLE_TOP or PUZZLE_BOTTOM
