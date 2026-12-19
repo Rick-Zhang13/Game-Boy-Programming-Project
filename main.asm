@@ -65,48 +65,80 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rLCDC], a
     
 TitleLoop:
-    
     call readKeys
     ld a,c
     bit  3,a
-    jp nz,ChangeToLevel1
+    jr nz,.ChangeToLevel1
     call WaitVBlank
     jr TitleLoop
     
-ChangeToLevel1:
-  call ResetLevel1
-  call WaitVBlank
-  call SwitchBackground
-  jp Level1Loop
-  
-Level1Loop:
-    call readKeys
-    ld a,c
-    bit 3,a
-    jp nz,ChangeToTitle
-    
-    ld a,c
-    bit 1,a
-    call nz,ResetLevel1
-    
-    ld a,c
-    bit 0,a
-    jp nz, ChangeToSolvedLevel1
+.ChangeToLevel1:
+    ld a,1
+    ld [level],a
     call WaitVBlank
-    jr Level1Loop
+    call SwitchBackground
+    jr InitLevel
+ 
+InitLevel:
+    call WaitVBlank
+    call ResetPuzzle
+
+    ld a, [level]
+    cp 1
+    jr z, .level1
+    cp 2
+    jr z, .level2
+    cp 3
+    jr z, .level3
+    jr .level4
+
+.level1:
+    call ResetLevel1
+    jr PlayingLoop
+
+.level2:
+    call ResetLevel2
+    jr PlayingLoop
+
+.level3:
+    call ResetLevel3
+    jr PlayingLoop
+
+.level4:
+    call ResetLevel4
+    jr PlayingLoop
+
+PlayingLoop:
+    call readKeys
+    ld a,c
+    bit 3,a
+    jp nz,ChangeToTitle
     
-ChangeToSolvedLevel1:
-  ld hl,TILEMAP1
-  ld de,32*3+7
-  add hl,de
-  ld de,line_SOLVED
-  ld b,6
+    ld a,c
+    bit 1,a
+    jp nz,InitLevel
+    
+    ld a,c
+    bit 0,a
+    jp nz, .ChangeToSolved
+    
+    call WaitVBlank
+    jr PlayingLoop
+    
+    
+DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
+DEF SOLVED_LENGTH EQU 6
+
+.ChangeToSolved:
   call WaitVBlank
+  ld hl,SOLVED_POSITION
+  ld de,line_SOLVED
+  ld b,SOLVED_LENGTH
   call CopyLineToBackground
-  jp SolvedLevel1Loop
+  jp SolvedLoop
   
     
-SolvedLevel1Loop:
+SolvedLoop:
     call readKeys
     ld a,c
     bit 3,a
@@ -114,45 +146,51 @@ SolvedLevel1Loop:
     
     ld a,c
     bit 0,a
-    jp nz,ChangeToLevel2
+    jp nz,.nextLevel
     
     ld a,c
     bit 1,a
-    jr nz,.restart
+    jr nz,InitLevel
     
-    jr SolvedLevel1Loop
-.restart:
-    call ResetLevel1
-    jr Level1Loop
+    call WaitVBlank
+    jr SolvedLoop
+.nextLevel:
     
-ChangeToLevel2: 
-  call WaitVBlank
-  call ResetPuzzle
-  call ResetLevel2
-  jp Level2Loop
-    
-Level2Loop:
-    jr Level2Loop
-Level3Loop:
-    jr Level3Loop
-Level4Loop:
-    jr Level4Loop
+    ld a,[level]
+    inc a
+    ld [level],a
+    cp 4
+    call z,GenerateRandomLevel4
+    cp 5
+    jp z,.ChangeToEnd
+    jp InitLevel
+.ChangeToEnd:
+    call WaitVBlank
+    call SwitchBackground
+    ld a, 11*8
+    ld [rSCY],a
+    jp EndLoop
+   
 EndLoop:
+    call readKeys
+    ld a,c
+    bit 3,a
+    jp nz,.ChangeToTitle
+    call WaitVBlank
     jr EndLoop
-    
+.ChangeToTitle:
+    ld a, 0
+    ld [rSCY],a
+    jp TitleLoop
 ChangeToTitle:
   ld a,0
   ld [moves],a
   call WaitVBlank
   call SwitchBackground
+  call ResetPuzzle
   jp TitleLoop
 
 SECTION "Functions", ROM0
-
-
-
-
-
 
   
 InitializeGame:
@@ -215,37 +253,9 @@ ResetLevel1:;back to the start of level1 except the background
     call WaitVBlank
     ld [hl],1
     ld hl,TILEMAP1 + LEVEL1_Y * 32 + LEVEL1_X
-    ld de,level1
-    ; ===== Puzzle Row 1 =====
-    push de
-    ld b,PUZZLE_TOP
-    ld c,2
-    call ResetLineToBackground
-    pop de
-    call .nextLine
-    ld b,PUZZLE_BOTTOM
-    ld c,2
-    call ResetLineToBackground
-    call .nextLine
-    
-    ; ===== Puzzle Row 2 =====
-    push de
-    ld b,PUZZLE_TOP
-    ld c,2
-    call ResetLineToBackground
-    pop de
-    call .nextLine
-    ld b,PUZZLE_BOTTOM
-    ld c,2
-    call ResetLineToBackground
-    call .nextLine
-  
+    ld de,puzzle
+    call DrawPuzzle
     ret
-.nextLine:
-    ld bc,28
-    add hl,bc
-    ret
-   
 
 ResetLevel2:
     ld a,2
@@ -266,48 +276,10 @@ ResetLevel2:
     call WaitVBlank
     ld [hl],2
     ld hl,TILEMAP1 + LEVEL2_Y * 32 + LEVEL2_X
-    ld de,level2
-    ; ===== Puzzle Row 1 =====
-    push de
-    ld b,PUZZLE_TOP
-    ld c,3
-    call ResetLineToBackground
-    pop de
-    call .nextLine
-    ld b,PUZZLE_BOTTOM
-    ld c,3
-    call ResetLineToBackground
-    call .nextLine
-    
-    ; ===== Puzzle Row 2 =====
-    push de
-    ld b,PUZZLE_TOP
-    ld c,3
-    call ResetLineToBackground
-    pop de
-    call .nextLine
-    ld b,PUZZLE_BOTTOM
-    ld c,3
-    call ResetLineToBackground
-    call .nextLine
-    ; ===== Puzzle Row 3 =====
-    push de
-    ld b,PUZZLE_TOP
-    ld c,3
-    call ResetLineToBackground
-    pop de
-    call .nextLine
-    ld b,PUZZLE_BOTTOM
-    ld c,3
-    call ResetLineToBackground
-    call .nextLine
- 
+    ld de,puzzle
+    call DrawPuzzle
     ret
-.nextLine:
-    ld bc,26
-    add hl,bc
-    ret
-  
+
 ResetLevel3:
     ld a,3
     ld [level],a
@@ -329,78 +301,234 @@ ResetLevel3:
     call WaitVBlank
     ld [hl],3
     ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
-    ld de,level3
-    ; ===== Puzzle Row 1 =====
+    ld de,puzzle
+    call DrawPuzzle
+    ret
+    
+ResetLevel4:
+  ld a,4
+    ld [level],a
+    ld [size],a
+    
+    ld a,16
+    ld [number],a
+    ld a,8 + LEVEL3_X * 8
+    ld [Xposition],a
+    ld a,16 + LEVEL3_Y * 8
+    ld [Yposition],a
+    ld hl,puzzle
+    ld de,level4
+    call CopyLevel
 
-    push de
+    ld hl,TILEMAP1 + 5
+    call WaitVBlank
+    ld [hl],4
+    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
+    ld de,puzzle
+    call DrawPuzzle
+    ret
+
+; Call during VBlank. HL = top-left tile, DE = puzzle data.
+; [size] is the number of pieces per row and column (2 to 4).
+DrawPuzzle:
+    ld a,[size]
+.loop:
+    push af                 ; Remaining puzzle rows
+
+    push de                 ; Both halves read the same pieces
+    ld a,[size]
+    ld c,a
     ld b,PUZZLE_TOP
-    ld c,4
     call ResetLineToBackground
     pop de
-
     call .nextLine
 
+    ld a,[size]
+    ld c,a
     ld b,PUZZLE_BOTTOM
-    ld c,4
     call ResetLineToBackground
-
     call .nextLine
 
-    ; ===== Puzzle Row 2 =====
-
-    push de
-    ld b,PUZZLE_TOP
-    ld c,4
-    call ResetLineToBackground
-    pop de
-
-    call .nextLine
-
-    ld b,PUZZLE_BOTTOM
-    ld c,4
-    call ResetLineToBackground
-
-    call .nextLine
-
-    ; ===== Puzzle Row 3 =====
-
-    push de
-    ld b,PUZZLE_TOP
-    ld c,4
-    call ResetLineToBackground
-    pop de
-
-    call .nextLine
-
-    ld b,PUZZLE_BOTTOM
-    ld c,4
-    call ResetLineToBackground
-
-    call .nextLine
-
-    ; ===== Puzzle Row 4 =====
-
-    push de
-    ld b,PUZZLE_TOP
-    ld c,4
-    call ResetLineToBackground
-    pop de
-
-    call .nextLine
-
-    ld b,PUZZLE_BOTTOM
-    ld c,4
-    call ResetLineToBackground
-
-    call .nextLine
-
+    pop af
+    dec a
+    jr nz,.loop
     ret
 
 .nextLine:
-    ld bc,24
+    ; Skip the remaining tiles in this 32-tile background row.
+    ld a,[size]
+    add a
+    ld c,a
+    ld a,32
+    sub c
+    ld c,a
+    ld b,0
     add hl,bc
     ret
     
+GenerateRandomLevel4:
+  GenerateRandomPuzzle:
+    ; 1) 先用终局（level3 就是 1..15,0）填满 puzzle
+    ld hl,puzzle
+    ld de,level3
+    call CopyLevel
+
+    ; 2) 找到空格位置
+    call FindEmpty
+
+    ; 3) 用 DIV 和已走步数混合做种子；若恰好是 0，给个非零初值
+    ld a,[rDIV]
+    ld b,a
+    ld a,[moves]
+    xor b
+    or a
+    jr nz,.seed_ok
+    ld a,$5A
+.seed_ok
+    ld [randState],a
+
+    ; 4) 先乱走 200 步
+    ld a,200
+    ld [randSteps],a
+.shuffle
+    call RandomStep
+    ld a,[randSteps]
+    dec a
+    ld [randSteps],a
+    jr nz,.shuffle
+
+    ; 5) 一直走到：空格回到右下角(15) 且 不是终局
+.finish
+    ld a,[emptyPos]
+    cp 15
+    jr nz,.more
+    call IsSolved
+    jr nz,.done             ; 不是终局 → 可以收工
+.more
+    call RandomStep
+    jr .finish
+.done
+    ld hl,level4
+    ld de,puzzle
+    call CopyLevel
+    ret
+
+; 在 puzzle[0..15] 里找值 0 的下标，存到 emptyPos
+FindEmpty:
+    ld hl,puzzle
+    ld c,0
+.loop
+    ld a,[hl]
+    or a
+    jr z,.found
+    inc hl
+    inc c
+    ld a,c
+    cp 16
+    jr nz,.loop
+    ld c,15
+.found
+    ld a,c
+    ld [emptyPos],a
+    ret
+
+; 随机做一步合法滑动（空格和相邻块交换）
+RandomStep:
+    ld a,[emptyPos]
+    ld c,a
+.pick
+    call NextDirection
+    cp 0
+    jr z,.up
+    cp 1
+    jr z,.down
+    cp 2
+    jr z,.left
+    ; 右
+    ld a,c
+    and 3
+    cp 3
+    jr z,.pick
+    ld a,c
+    inc a
+    jr .have_src
+.up
+    ld a,c
+    cp 4
+    jr c,.pick
+    sub 4
+    jr .have_src
+.down
+    ld a,c
+    cp 12
+    jr nc,.pick
+    add 4
+    jr .have_src
+.left
+    ld a,c
+    and 3
+    jr z,.pick
+    ld a,c
+    dec a
+.have_src
+    ld b,a                  ; B = 要滑进空格的块的下标
+
+    ; DE = &puzzle[src]
+    ld hl,puzzle
+    ld a,b
+    add a,l
+    ld l,a
+    ld a,h
+    adc a,0
+    ld h,a
+    ld d,h
+    ld e,l
+
+    ; HL = &puzzle[empty]
+    ld hl,puzzle
+    ld a,c
+    add a,l
+    ld l,a
+    ld a,h
+    adc a,0
+    ld h,a
+
+    ; 交换
+    ld a,[de]
+    ld [hl],a
+    ld a,0
+    ld [de],a
+    ld a,b
+    ld [emptyPos],a
+    ret
+
+; 8 位 LFSR（周期 255），返回 0..3 的方向
+NextDirection:
+    ld a,[randState]
+    sla a
+    jr nc,.no_xor
+    xor $71
+.no_xor
+    ld [randState],a
+    swap a
+    and 3
+    ret
+
+; 终局判定；是终局时返回 Z=1
+IsSolved:
+    ld hl,puzzle
+    ld d,1
+.loop
+    ld a,[hl+]
+    cp d
+    ret nz
+    inc d
+    ld a,d
+    cp 16
+    jr nz,.loop
+    ld a,[hl]
+    or a
+    ret
 
 
 ResetLineToBackground:
@@ -460,21 +588,33 @@ CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
     jr nz,.loop
     ret
     
+; Call during VBlank. Tile 0 is a space.
+ClearSolved:
+    ld hl,SOLVED_POSITION
+    ld b,6
+    ld a,0
+.loop1:
+    ld [hl+],a
+    dec b
+    jr nz,.loop1
+    ret
+
 ResetPuzzle:
+    call ClearSolved
     ; Clear the largest board area, including all smaller boards.
     ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
     ld de,32-8
     ld a,0
     ld b,8
     ld c,8
-.loop:
+.loop2:
     ld [hl+],a
     dec b
-    jr nz,.loop
+    jr nz,.loop2
     add hl,de
     ld b,8
     dec c
-    jr nz,.loop
+    jr nz,.loop2
     ret
 
 
@@ -545,6 +685,7 @@ ResetOAM:
     dec b
     jr nz, .loop
     ret
+    
 ;---------------------------------------------------------------------
 readKeys:
 ;---------------------------------------------------------------------
@@ -735,6 +876,13 @@ SECTION "Variables", WRAM0
     Yposition: DS 1
     previousStep: DS 1
     
+    level4:DS 16
+    emptyPos: DS 1
+    randState: DS 1
+    randSteps: DS 1
+    rowsLeft: DS 1
+    
 
 SECTION "shadowOAM",WRAM0
 shadowOAM: DS 160
+
