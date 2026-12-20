@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="1320" height="900" preserveAspectRatio="xMinYMin meet" viewBox="0 0 1320 900" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="1320" height="900"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-900)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0" y="0" width="1320" height="900" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<circle cx="200" cy="646" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="178.5975" y="678" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,1356) scale(1,-1)">S0</text>
+			<text x="172.6095" y="638" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1276) scale(1,-1)">Title</text>
+			<text x="150.1475" y="601" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1202) scale(1,-1)">Show title</text>
+			<circle cx="660" cy="646" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="638.5975" y="678" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,1356) scale(1,-1)">S1</text>
+			<text x="606.002" y="638" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1276) scale(1,-1)">InitLevel</text>
+			<text x="601.8215" y="601" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1202) scale(1,-1)">Load board</text>
+			<circle cx="1120" cy="646" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="1098.5975" y="678" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,1356) scale(1,-1)">S2</text>
+			<text x="1072.4545" y="638" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1276) scale(1,-1)">Playing</text>
+			<text x="1064.386" y="601" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1202) scale(1,-1)">Read input</text>
+			<circle cx="1120" cy="224" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="1098.5975" y="256" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,512) scale(1,-1)">S3</text>
+			<text x="1073.2665" y="216" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,432) scale(1,-1)">Moving</text>
+			<text x="1076.5415" y="179" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,358) scale(1,-1)">Slide tile</text>
+			<circle cx="660" cy="224" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="638.5975" y="256" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,512) scale(1,-1)">S4</text>
+			<text x="615.6735" y="216" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,432) scale(1,-1)">Solved</text>
+			<text x="581.386" y="179" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,358) scale(1,-1)">Show SOLVED</text>
+			<circle cx="200" cy="224" r="108" style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 3.5; fill: rgb(100%,100%,100%); fill-rule: evenodd;"/>
+			<text x="178.5975" y="256" style="font-family: Helvetica-Bold; font-size: 35px;fill: rgb(0%,46%,70%); stroke:none;" transform="translate(0,512) scale(1,-1)">S5</text>
+			<text x="154.8615" y="216" style="font-family: Helvetica; font-size: 29px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,432) scale(1,-1)">Ending</text>
+			<text x="139.924" y="179" style="font-family: Helvetica; font-size: 23px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,358) scale(1,-1)">Show score</text>
+			<path d="M 28 797 C 82 795 104 757 119.201654 734.888503 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="126 725, 103.9054 737.7211, 115.236 740.6568, 122.0343 750.1848" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="30.738" y="812" style="font-family: Helvetica; font-size: 27px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1624) scale(1,-1)">Reset</text>
+			<path d="M 1065 739 C 930 888 390 888 263.057209 747.892771 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="255 739, 262.2913 763.4303, 267.7572 753.0802, 278.5947 748.6587" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="634.656" y="867" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1734) scale(1,-1)">Start</text>
+			<path d="M 308 646 C 368 683 491 683 541.739886 652.223348 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="552 646, 526.63 648.523, 535.7548 655.8536, 538.0395 667.3332" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="362.788" y="695" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1390) scale(1,-1)">Start / L ← 1</text>
+			<path d="M 764 675 C 824 715 956 715 1006.015396 681.656402 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="1016 675, 990.7611 678.6056, 1000.191 685.5393, 1002.965 696.9107" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="855.32" y="722" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1444) scale(1,-1)">Ready</text>
+			<path d="M 1016 617 C 956 577 824 577 773.984604 610.343598 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="764 617, 789.2389 613.3944, 779.809 606.4607, 777.0355 595.0893" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="881.996" y="552" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1104) scale(1,-1)">B</text>
+			<path d="M 1084 326 C 1047 393 1047 480 1077.993965 533.611182 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="1084 544, 1082.012 518.5826, 1074.49 527.551, 1062.965 529.5936" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="867.62" y="498" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,996) scale(1,-1)">Done · ¬Solved</text>
+			<path d="M 1156 544 C 1197 487 1197 382 1163.088866 335.682354 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="1156 326, 1160.712 351.056, 1167.224 341.3304, 1178.462 338.0597" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="1216.66" y="450" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,900) scale(1,-1)">Move</text>
+			<text x="1203.316" y="418" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,836) scale(1,-1)">or Undo</text>
+			<path d="M 1012 224 C 949 187 830 187 778.304551 217.85051 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="768 224, 793.3874 221.6593, 784.3155 214.2633, 782.1134 202.7676" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="814.628" y="155" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,310) scale(1,-1)">Done · Solved</text>
+			<path d="M 552 224 C 489 187 372 187 318.388818 217.993965 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="308 224, 333.4174 222.0115, 324.449 214.4904, 322.4064 202.9653" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="384.964" y="155" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,310) scale(1,-1)">A · L = 4</text>
+			<path d="M 200 332 C 159 395 159 477 193.305968 528.040586 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="200 538, 196.2992 512.7749, 189.4011 522.2309, 178.0403 525.0473" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="92.656" y="428" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,856) scale(1,-1)">Start</text>
+			<path d="M 579 296 C 475 358 350 482 281.998462 558.054352 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="274 567, 297.5306 557.1861, 286.6642 552.8361, 281.1302 542.5223" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="338.656" y="406" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,812) scale(1,-1)">Start</text>
+			<path d="M 626 327 C 597 392 597 478 621.1107 532.041225 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="626 543, 626.6744 517.5138, 618.2586 525.6486, 606.5833 526.4775" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="569.996" y="428" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,856) scale(1,-1)">B</text>
+			<path d="M 694 327 C 723 392 723 478 698.8893 532.041225 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="694 543, 713.4167 526.4775, 701.7414 525.6486, 693.3256 517.5138" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="754.9639999999999" y="436" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,872) scale(1,-1)">A · L &lt; 4</text>
+			<text x="741.116" y="404" style="font-family: Helvetica; font-size: 24px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,808) scale(1,-1)">/ L ← L + 1</text>
+			<path d="M 99 684 C -7 711 -7 581 87.371311 605.037975 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="99 608, 79.42687 591.6632, 80.58791 603.3101, 73.99649 612.9824" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="37.343999999999994" y="545" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1090) scale(1,-1)">¬Start</text>
+			<path d="M 1221 684 C 1327 711 1327 581 1232.628689 605.037975 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="1221 608, 1246.004 612.9824, 1239.412 603.3101, 1240.573 591.6632" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="1203.489" y="545" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1090) scale(1,-1)">Otherwise</text>
+			<path d="M 238 123 C 265 17 135 17 159.037975 111.371311 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="162 123, 166.9824 97.99649, 157.3101 104.5879, 145.6632 103.4269" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="170.344" y="14" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,28) scale(1,-1)">¬Start</text>
+			<path d="M 698 123 C 725 17 595 17 619.037975 111.371311 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="622 123, 626.9824 97.99649, 617.3101 104.5879, 605.6632 103.4269" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="610.489" y="14" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,28) scale(1,-1)">Otherwise</text>
+			<path d="M 1158 123 C 1185 17 1055 17 1079.037975 111.371311 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="1082 123, 1086.982 97.99649, 1077.31 104.5879, 1065.663 103.4269" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="1087.286" y="14" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,28) scale(1,-1)">¬Done</text>
+			<path d="M 626 749 C 585 819 735 819 700.064837 759.3546 " style="stroke: rgb(9%,9%,9%); stroke-linecap: butt; stroke-width: 2.8; fill: none; fill-rule: evenodd;"/>
+			<polygon points="694 749, 696.1326 774.4058, 703.6027 765.3948, 715.116 763.2869" style="stroke: none; stroke-linecap: butt; stroke-width: 1; fill: rgb(9%,9%,9%); fill-rule: evenodd;"/>
+			<text x="621.7860000000001" y="811" style="font-family: Helvetica; font-size: 22px;fill: rgb(9%,9%,9%); stroke:none;" transform="translate(0,1622) scale(1,-1)">¬Ready</text>
+		</g>
+	</g>
+</svg>

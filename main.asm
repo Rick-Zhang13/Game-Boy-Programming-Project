@@ -116,7 +116,7 @@ PlayingLoop:
     
     ld a,c
     bit 1,a
-    jp nz,InitLevel
+    call nz,InitLevel
     
     ld a,c
     bit 0,a
@@ -159,16 +159,16 @@ SolvedLoop:
     ld a,[level]
     inc a
     ld [level],a
-    cp 5
-    jp z,.ChangeToEnd
     cp 4
     call z,GenerateRandomLevel4
+    cp 5
+    jp z,.ChangeToEnd
     jp InitLevel
 .ChangeToEnd:
-    call WaitVBlank
-    call SwitchBackground
-    ld a, 11*8
+    call DrawSummaryMoves
+    ld a, END_SCROLL_Y
     ld [rSCY],a
+    call SwitchBackground
     jp EndLoop
    
 EndLoop:
@@ -179,7 +179,9 @@ EndLoop:
     call WaitVBlank
     jr EndLoop
 .ChangeToTitle:
+    call WaitVBlank
     ld a, 0
+    ld [moves],a
     ld [rSCY],a
     jp TitleLoop
 ChangeToTitle:
@@ -211,24 +213,21 @@ ResetBackground:;hl: TILEMAP0 or TILEMAP1
     jr nz, .loop
     ret
     
-; Return Z if puzzle contains 1 to number - 1 followed by 0, NZ otherwise.
-CheckSolved:
-    ld a,[number]
-    dec a
-    ld b,a
-    ld hl,puzzle
-    ld c,1
+CheckSolved:;z if Solved, nz if not Solved 
+  ld a,[number]
+  dec a
+  ld b,a
+  ld hl,puzzle
+  ld c,1
 .loop:
-    ld a,[hl+]
-    cp c
-    ret nz
-    inc c
-    dec b
-    jr nz,.loop
-    ld a,[hl]
-    or a
-    ret
-
+  ld a,[hl+]
+  cp a,c
+  ret nz
+  inc c
+  dec b
+  jr nz,.loop
+  ret
+    
 ; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
 DEF LEVEL1_X EQU 10 - 2
 DEF LEVEL1_Y EQU 9 - 2
@@ -370,8 +369,7 @@ DrawPuzzle:
     ret
     
 GenerateRandomLevel4:
-    ld a,16
-    ld [number],a
+  GenerateRandomPuzzle:
     ; 1) 先用终局（level3 就是 1..15,0）填满 puzzle
     ld hl,puzzle
     ld de,level3
@@ -406,7 +404,7 @@ GenerateRandomLevel4:
     ld a,[emptyPos]
     cp 15
     jr nz,.more
-    call CheckSolved
+    call IsSolved
     jr nz,.done             ; 不是终局 → 可以收工
 .more
     call RandomStep
@@ -518,6 +516,23 @@ NextDirection:
     and 3
     ret
 
+;return Z=1 if the puzzle is solved, Z=0 if not solved
+IsSolved:
+    ld hl,puzzle
+    ld d,1
+.loop
+    ld a,[hl+]
+    cp d
+    ret nz
+    inc d
+    ld a,d
+    cp 16
+    jr nz,.loop
+    ld a,[hl]
+    or a
+    ret
+
+
 ResetLineToBackground:
     ; B = PUZZLE_TOP or PUZZLE_BOTTOM
     ; C = size of the map 
@@ -542,6 +557,58 @@ ResetLineToBackground:
 
     ret
 
+; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
+DEF END_SCROLL_Y EQU 16 * 8
+DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
+
+DrawSummaryMoves:
+    ; B、C、D 分别保存百位、十位、个位的图块编号。
+    ld a,[moves]
+    ld bc,0
+.hundreds:
+    cp 100
+    jr c,.tens
+    sub 100
+    inc b
+    jr .hundreds
+.tens:
+    cp 10
+    jr c,.ones
+    sub 10
+    inc c
+    jr .tens
+.ones:
+    ; 图块 0 是空格，图块 10 是数字 0。只留空前导零。
+    and a
+    jr nz,.saveOnes
+    ld a,10
+.saveOnes:
+    ld d,a
+    ld a,b
+    and a
+    jr z,.short
+    ld a,c
+    and a
+    jr nz,.draw
+    ld c,10
+    jr .draw
+.short:
+    ; 一位数放在中间，两位数占中间两列。
+    ld a,c
+    and a
+    jr nz,.draw
+    ld c,d
+    ld d,0
+.draw:
+    call WaitVBlank
+    ld hl,END_MAP + 10 * 32 + 8
+    ld a,b
+    ld [hl+],a
+    ld a,c
+    ld [hl+],a
+    ld [hl],d
+    ret
+
 InitializeTitle:
     ld hl, TILEMAP0
     call ResetBackground
@@ -560,6 +627,18 @@ InitializeTitle:
     add hl, bc
     ld de,line_PRESS_START
     ld b,12
+    call CopyLineToBackground
+    ld hl,END_MAP + 4 * 32 + 2
+    ld de,line_ALL_CLEAR
+    ld b,16
+    call CopyLineToBackground
+    ld hl,END_MAP + 8 * 32 + 4
+    ld de,line_SUMMARY_MOVES
+    ld b,11
+    call CopyLineToBackground
+    ld hl,END_MAP + 14 * 32 + 3
+    ld de,line_RETURN_TITLE
+    ld b,14
     call CopyLineToBackground
     ret
 
@@ -850,6 +929,9 @@ SECTION "Titles",ROM0
     line_PRESS_START: DB "PRESS  START"
     line_UNDO: DB "UNDO"
     line_SOLVED: DB "SOLVED"
+    line_ALL_CLEAR: DB "ALL LEVELS CLEAR"
+    line_SUMMARY_MOVES: DB "TOTAL MOVES"
+    line_RETURN_TITLE: DB "START TO TITLE"
 
 SECTION "Variables", WRAM0
     previous: DS 1
