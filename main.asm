@@ -1,5 +1,22 @@
 INCLUDE "hardware.inc"
 
+DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
+
+; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
+DEF LEVEL1_X EQU 10 - 2
+DEF LEVEL1_Y EQU 9 - 2
+DEF LEVEL2_X EQU 10 - 3
+DEF LEVEL2_Y EQU 9 - 3
+DEF LEVEL3_X EQU 10 - 4
+DEF LEVEL3_Y EQU 9 - 4
+
+; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
+DEF END_SCROLL_Y EQU 16 * 8
+DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
+
+DEF PUZZLE_TOP EQU 38
+DEF PUZZLE_BOTTOM EQU PUZZLE_TOP + 2
+
 CHARMAP " ",0
 CHARMAP "+",11
 CHARMAP "A",12
@@ -42,7 +59,7 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rLCDC], a
     ld [rSCX], a
     ld [rSCY], a
-  ld [moves],a
+    ld [moves],a
     
     ld a, %11111100 ; black and white palette
     ld [rOBP0], a
@@ -126,14 +143,11 @@ PlayingLoop:
     jr PlayingLoop
     
     
-DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
-DEF SOLVED_LENGTH EQU 6
-
 .ChangeToSolved:
   call WaitVBlank
   ld hl,SOLVED_POSITION
   ld de,line_SOLVED
-  ld b,SOLVED_LENGTH
+  ld b,6
   call CopyLineToBackground
   jp SolvedLoop
   
@@ -184,6 +198,8 @@ EndLoop:
     ld [moves],a
     ld [rSCY],a
     jp TitleLoop
+    
+    
 ChangeToTitle:
   ld a,0
   ld [moves],a
@@ -228,14 +244,6 @@ CheckSolved:;z if Solved, nz if not Solved
   jr nz,.loop
   ret
     
-; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
-DEF LEVEL1_X EQU 10 - 2
-DEF LEVEL1_Y EQU 9 - 2
-DEF LEVEL2_X EQU 10 - 3
-DEF LEVEL2_Y EQU 9 - 3
-DEF LEVEL3_X EQU 10 - 4
-DEF LEVEL3_Y EQU 9 - 4
-
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
     ld [level],a
@@ -557,14 +565,11 @@ ResetLineToBackground:
 
     ret
 
-; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
-DEF END_SCROLL_Y EQU 16 * 8
-DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
-
 DrawSummaryMoves:
     ; B、C、D 分别保存百位、十位、个位的图块编号。
     ld a,[moves]
-    ld bc,0
+    ld b,0
+    ld c,0
 .hundreds:
     cp 100
     jr c,.tens
@@ -578,35 +583,30 @@ DrawSummaryMoves:
     inc c
     jr .tens
 .ones:
-    ; 图块 0 是空格，图块 10 是数字 0。只留空前导零。
-    and a
-    jr nz,.saveOnes
-    ld a,10
-.saveOnes:
     ld d,a
-    ld a,b
-    and a
-    jr z,.short
-    ld a,c
-    and a
-    jr nz,.draw
-    ld c,10
-    jr .draw
-.short:
-    ; 一位数放在中间，两位数占中间两列。
-    ld a,c
-    and a
-    jr nz,.draw
-    ld c,d
-    ld d,0
-.draw:
+    
     call WaitVBlank
     ld hl,END_MAP + 10 * 32 + 8
     ld a,b
+    cp 0
+    call z, .changezero
     ld [hl+],a
     ld a,c
+    cp 0
+    call z, .changezero
     ld [hl+],a
-    ld [hl],d
+    ld a,d
+    cp 0
+    call z, .changezero
+    ld [hl+],a
+    ld a,[movesOverFlow]
+    cp 1
+    ret z
+    ld a,11
+    ld [hl],a
+    ret
+.changezero:
+    ld a,10
     ret
 
 InitializeTitle:
@@ -642,7 +642,7 @@ InitializeTitle:
     call CopyLineToBackground
     ret
 
-CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
+CopyLevel:;hl :location of puzzle, de :start of this level
 
     ld a,[number] 
     ld b,a
@@ -673,16 +673,30 @@ ResetPuzzle:
     ld a,0
     ld b,8
     ld c,8
-.loop2:
+.loop:
     ld [hl+],a
     dec b
-    jr nz,.loop2
+    jr nz,.loop
     add hl,de
     ld b,8
     dec c
-    jr nz,.loop2
+    jr nz,.loop
     ret
 
+CopyLineToBackground:;de: the line need to be copy  hl:the position in the background ;b the size of the line
+.loop
+  ld a,[de]
+  ld[hl+],a
+  inc de
+  dec b
+  jr nz,.loop
+  ret
+
+SwitchBackground:
+    ldh a,[rLCDC]
+    xor  %00001000
+    ldh [rLCDC],a
+    ret
 
 CopyTilesToVRAM:
     ld de, Tiles
@@ -699,21 +713,6 @@ CopyTilesToVRAM:
     jr nz, .copy
     ret
     
-CopyLineToBackground:;de: the line need to be copy  hl:the position in the background ;b the size of the line
-.loop
-  ld a,[de]
-  ld[hl+],a
-  inc de
-  dec b
-  jr nz,.loop
-  ret
-
-
-SwitchBackground:
-    ldh a,[rLCDC]
-    xor  %00001000
-    ldh [rLCDC],a
-    ret
    
 WaitVBlank:
     ld a, [rLY]
@@ -916,9 +915,6 @@ PuzzleTiles:
 
 TilesEnd:
 
-DEF PUZZLE_TOP EQU 38
-DEF PUZZLE_BOTTOM EQU PUZZLE_TOP + 2
-
 SECTION "Titles",ROM0
     title1: DB "SLIDING"
     title2: DB "PUZZLE "
@@ -940,6 +936,7 @@ SECTION "Variables", WRAM0
     number: DS 1
     level: DS 1
     moves: DS 1
+    movesOverFlow: DS 1
     puzzle: DS 16
     Xposition: DS 1
     Yposition: DS 1
