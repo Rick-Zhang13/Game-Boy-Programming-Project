@@ -42,8 +42,8 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rLCDC], a
     ld [rSCX], a
     ld [rSCY], a
-    ld [moves],a
-    ld[movesOverFlow],a
+    ld [moveCount],a
+    ld[moveOverflow],a
     ld a, %11111100 ; black and white palette
     ld [rOBP0], a
 
@@ -74,7 +74,9 @@ TitleLoop:
     
 .ChangeToLevel1:
     ld a,1
-    ld [level],a
+    ld [currentLevel],a
+    ld a,0
+    ld [UndoCount],a
     call WaitVBlank
     call SwitchBackground
     jr InitLevel
@@ -82,8 +84,10 @@ TitleLoop:
 InitLevel:
     call WaitVBlank
     call ResetPuzzle
+    ld a,0
+    ld [UndoCount],a
 
-    ld a, [level]
+    ld a, [currentLevel]
     cp 1
     jr z, .level1
     cp 2
@@ -116,9 +120,14 @@ PlayingLoop:
     
     ld a,c
     bit 1,a
-    call nz,InitLevel
-    
+    jp nz,InitLevel
+
     call UpdatePlayer
+
+    ld a,[current]
+    bit 0,a
+    call nz,Undo 
+
     call CheckSolved
     jp z, .ChangeToSolved
     call WaitVBlank
@@ -155,9 +164,9 @@ SolvedLoop:
     jr SolvedLoop
 .nextLevel:
     
-    ld a,[level]
+    ld a,[currentLevel]
     inc a
-    ld [level],a
+    ld [currentLevel],a
     cp 4
     call z,GenerateRandomLevel4
     cp 5
@@ -180,14 +189,14 @@ EndLoop:
 .ChangeToTitle:
     call WaitVBlank
     ld a, 0
-    ld [moves],a
-    ld [movesOverFlow],a
+    ld [moveCount],a
+    ld [moveOverflow],a
     ld [rSCY],a
     jp TitleLoop
 ChangeToTitle:
   ld a,0
-  ld [moves],a
-  ld [movesOverFlow],a
+  ld [moveCount],a
+  ld [moveOverflow],a
   call WaitVBlank
   call SwitchBackground
   call ResetPuzzle
@@ -242,11 +251,8 @@ DEF END_SCROLL_Y EQU 16 * 8
 DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
 
 DrawSummaryMoves:
-    ld a,[movesOverFlow]
-    cp 1
-    jr z,.overFlow
     ; B、C、D 分别保存百位、十位、个位的图块编号。
-    ld a,[moves]
+    ld a,[moveCount]
     ld bc,0
 .hundreds:
     cp 100
@@ -261,32 +267,36 @@ DrawSummaryMoves:
     inc c
     jr .tens
 .ones:
+    ; 固定显示三位，数字 0 使用图块 10，图块 0 是空格。
+    and a
+    jr nz,.saveOnes
+    ld a,10
+.saveOnes:
     ld d,a
-    
+    ld a,b
+    and a
+    jr nz,.checkTens
+    ld b,10
+.checkTens:
+    ld a,c
+    and a
+    jr nz,.draw
+    ld c,10
+.draw:
+    ; 每次覆盖四格，清除上一局的数字和加号。
     call WaitVBlank
     ld hl,END_MAP + 10 * 32 + 8
     ld a,b
-    cp 0
-    call z, .changezero
     ld [hl+],a
     ld a,c
-    cp 0
-    call z, .changezero
     ld [hl+],a
     ld a,d
-    cp 0
-    call z, .changezero
     ld [hl+],a
-    ld a,[movesOverFlow]
-    cp 1
-    jr z, .overFlow
-    ld a,0
-    ld [hl],a
-.changezero:
-    ld a,10
-    ret
-.overFlow:
+    ld a,[moveOverflow]
+    and a
+    jr z,.suffix
     ld a,11
+.suffix:
     ld [hl],a
     ret
 
@@ -303,17 +313,17 @@ DEF LEVEL3_Y EQU 9 - 4
 
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
-    ld [level],a
+    ld [currentLevel],a
     add a
-    ld [size],a
+    ld [boardSize],a
     add a
-    ld [number],a
+    ld [cellCount],a
     ld a,3
     ld [emptyPos],a
     ld a,8 + LEVEL1_X * 8
-    ld [Xposition],a
+    ld [originX],a
     ld a,16 + LEVEL1_Y * 8
-    ld [Yposition],a
+    ld [originY],a
     ld hl,puzzle
     ld de,level1
     call CopyLevel
@@ -329,17 +339,17 @@ ResetLevel1:;back to the start of level1 except the background
 
 ResetLevel2:
     ld a,2
-    ld [level],a
+    ld [currentLevel],a
     ld a,3
-    ld [size],a
+    ld [boardSize],a
     ld a,9
-    ld [number],a
+    ld [cellCount],a
     ld a,8
     ld [emptyPos],a
     ld a,8 + LEVEL2_X * 8
-    ld [Xposition],a
+    ld [originX],a
     ld a,16 + LEVEL2_Y * 8
-    ld [Yposition],a
+    ld [originY],a
     ld hl,puzzle
     ld de,level2
     call CopyLevel
@@ -355,19 +365,19 @@ ResetLevel2:
 
 ResetLevel3:
     ld a,3
-    ld [level],a
+    ld [currentLevel],a
 
     ld a,4
-    ld [size],a
+    ld [boardSize],a
     
     ld a,16
-    ld [number],a
+    ld [cellCount],a
     ld a,15
     ld [emptyPos],a
     ld a,8 + LEVEL3_X * 8
-    ld [Xposition],a
+    ld [originX],a
     ld a,16 + LEVEL3_Y * 8
-    ld [Yposition],a
+    ld [originY],a
     ld hl,puzzle
     ld de,level3
     call CopyLevel
@@ -383,15 +393,17 @@ ResetLevel3:
     
 ResetLevel4:
   ld a,4
-    ld [level],a
-    ld [size],a
+    ld [currentLevel],a
+    ld [boardSize],a
     
     ld a,16
-    ld [number],a
+    ld [cellCount],a
+    ld a,15
+    ld [emptyPos],a
     ld a,8 + LEVEL3_X * 8
-    ld [Xposition],a
+    ld [originX],a
     ld a,16 + LEVEL3_Y * 8
-    ld [Yposition],a
+    ld [originY],a
     ld hl,puzzle
     ld de,level4
     call CopyLevel
@@ -407,7 +419,7 @@ ResetLevel4:
 
 CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
 
-    ld a,[number] 
+    ld a,[cellCount] 
     ld b,a
 .loop:
     ld a,[de]
@@ -418,7 +430,7 @@ CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
     ret
 
 CheckSolved:;z if Solved, nz if not Solved 
-  ld a,[number]
+  ld a,[cellCount]
   dec a
   ld b,a
   ld hl,puzzle
@@ -436,7 +448,7 @@ CheckSolved:;z if Solved, nz if not Solved
 
 GenerateRandomLevel4:
   GenerateRandomPuzzle:
-    ; 1) 先用终局（level3 就是 1..15,0）填满 puzzle
+    ; 1) 从第三关的初始布局开始打乱
     ld hl,puzzle
     ld de,level3
     call CopyLevel
@@ -447,7 +459,7 @@ GenerateRandomLevel4:
     ; 3) 用 DIV 和已走步数混合做种子；若恰好是 0，给个非零初值
     ld a,[rDIV]
     ld b,a
-    ld a,[moves]
+    ld a,[moveCount]
     xor b
     or a
     jr nz,.seed_ok
@@ -600,6 +612,19 @@ IsSolved:
 
 ; --- Player movement and move count ---
 
+Undo:
+    ld a,[UndoCount]
+    cp 0
+    ret z
+    ld a,[previousStep]
+    ld [current],a
+    call Animove
+    ld a,0
+    ld [UndoCount],a
+    call DecMoves
+    ret
+
+
 UpdatePlayer:
     ; current 只包含刚按下的键，一次最多处理一个方向
     ld a,[current]
@@ -610,6 +635,32 @@ UpdatePlayer:
 Animove:
     call NoneAnimove
     ret nc
+    ld a,[current]
+    ;change the up to down, down to up, left to right, right to left
+    cp %10000
+    jr z,.down
+    cp %100000
+    jr z,.up
+    cp %1000000
+    jr z,.right
+    cp %10000000
+    jr z,.left
+.down:
+    ld a,%100000
+    jr .end
+.up:
+    ld a,%10000
+    jr .end
+.right:
+    ld a,%10000000
+    jr .end
+.left:
+    ld a,%1000000
+
+.end:
+    ld [previousStep],a
+    ld a,1
+    ld [UndoCount],a
     call Animation
     call IncMoves
     ret
@@ -625,7 +676,7 @@ NoneAnimove:
 TryMove: ; carry if movement valid
     ; C = 旧空格下标 P，D = 边长 N，E = 空格列号
     ; B 留给你保存要移动的数字块下标（不是数字本身）
-    ld a,[size]
+    ld a,[boardSize]
     ld d,a
     ld a,[emptyPos]
     ld c,a
@@ -676,7 +727,7 @@ TryMove: ; carry if movement valid
     ; 原循环每轮都重新读取 C，减法结果没有保留，可能一直重复。
     ; 直接检查下标范围即可，无需计算行号。
 .moveUp:
-    ld a,[number]        ; 总格数 N*N，例如 16
+    ld a,[cellCount]        ; 总格数 N*N，例如 16
     sub d                ; 减去一行，得到最后一行起点，例如 12
     cp c                 ; 比较 12 与空格下标。若 12 <= C，则空格在最后一行
     jp c, .invalid                ; 12 < C，无下方数字
@@ -728,18 +779,27 @@ SwapTile: ; do swapping between number and 0 tiles on puzzle in WRAM
     ret
 
 IncMoves:
-  ld a,[movesOverFlow]
+  ld a,[moveOverflow]
   cp 1
   ret z
-  ld a,[moves]
+  ld a,[moveCount]
   inc a
   cp 0
   jr z,.overFlow
-  ld [moves],a
+  ld [moveCount],a
   ret
 .overFlow:  
   ld a,1
-  ld [movesOverFlow],a
+  ld [moveOverflow],a
+  ret
+
+DecMoves:
+  ld a,[moveOverflow]
+  cp 1
+  ret z
+  ld a,[moveCount]
+  dec a
+  ld [moveCount],a
   ret
 
 ; --- Puzzle rendering ---
@@ -774,7 +834,7 @@ ClearSolved:
     ret
 
 ; Call during VBlank. DrawPuzzleCell reads puzzleBase and puzzle.
-; [size] is the number of pieces per row and column (2 to 4).
+; [boardSize] is the number of pieces per row and column (2 to 4).
 DrawPuzzle:
     ld hl,puzzle
     ld e,l
@@ -784,7 +844,7 @@ DrawPuzzle:
     ld b,0
     ld c,a
     add hl,bc
-    ld a,[size]
+    ld a,[boardSize]
     ld c,a
     ld b,a
     call WaitVBlank
@@ -805,7 +865,7 @@ DrawPuzzle:
     pop hl              ; Restore the row start before advancing
     dec b
     ret z
-    ld a,[size]
+    ld a,[boardSize]
     ld c,a
     push de
     ld de,64            ; Two tilemap rows of 32 tiles each
@@ -822,8 +882,8 @@ DrawPuzzleCell: ;modify TILEMAPS1 in VRAM
     add hl,de
     ld a,[hl]
     ld b,a              ; 左上角 Tile ID in B
-    ld a,[size]
-    ld c,a ; c = size
+    ld a,[boardSize]
+    ld c,a ; c = boardSize
     ld a,[puzzleBase]
     ld l, a
     ld h,HIGH(TILEMAP1) ; HL = TILEMAP1 + puzzleBase
@@ -911,9 +971,9 @@ REPT 4
     inc hl
     inc hl
 ENDR
-    ld a, [size]
-    ld c, a ; c = size
-    ld a, [Yposition]
+    ld a, [boardSize]
+    ld c, a ; c = boardSize
+    ld a, [originY]
     ld d, a
     ld a, b
 .row:
@@ -932,7 +992,7 @@ ENDR
     add a, a
     add a, a
     ld c, a
-    ld a, [Xposition]
+    ld a, [originX]
     add a, c ; C = X, D = Y
     ld c, a
     ld hl, shadowOAM
@@ -1312,8 +1372,8 @@ SECTION "Titles",ROM0
     title1: DB "SLIDING"
     title2: DB "PUZZLE "
     level1: DB 2,3,1,0
-    level2: DB 1,2,3,4,5,6,7,8,0
-    level3: DB 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,0
+    level2: DB 2,6,5,1,3,8,4,7,0
+    level3: DB 2,6,4,8,1,3,12,11,5,7,10,15,9,13,14,0
     line_LEVEL: DB "LEVEL"
     line_PRESS_START: DB "PRESS  START"
     line_UNDO: DB "UNDO"
@@ -1325,15 +1385,16 @@ SECTION "Titles",ROM0
 SECTION "Variables", WRAM0
     previous: DS 1
     current: DS 1
-    size: DS 1
-    number: DS 1
-    level: DS 1
-    moves: DS 1
-    movesOverFlow: DS 1
+    boardSize: DS 1
+    cellCount: DS 1
+    currentLevel: DS 1
+    moveCount: DS 1
+    moveOverflow: DS 1
     puzzle: DS 16
-    Xposition: DS 1
-    Yposition: DS 1
+    originX: DS 1
+    originY: DS 1
     previousStep: DS 1
+    UndoCount: DS 1
     puzzleBase: DS 1 ; Tile offset from TILEMAP1 to the top-left of the board
     
     level4:DS 16
