@@ -195,40 +195,103 @@ ChangeToTitle:
 
 SECTION "Functions", ROM0
 
-  
+; --- Screen initialization and move summary ---
+
+InitializeTitle:
+    ld hl, TILEMAP0
+    call ResetBackground
+    ld hl, TILEMAP0
+    ld bc, 230
+    add hl, bc
+    ld de, title1
+    ld b, 7
+    call CopyLineToBackground
+    ld bc, 57
+    add hl, bc
+    ld de, title2
+    ld b, 6
+    call CopyLineToBackground
+    ld bc, 57+32+28+3
+    add hl, bc
+    ld de,line_PRESS_START
+    ld b,12
+    call CopyLineToBackground
+    ld hl,END_MAP + 4 * 32 + 2
+    ld de,line_ALL_CLEAR
+    ld b,16
+    call CopyLineToBackground
+    ld hl,END_MAP + 8 * 32 + 4
+    ld de,line_SUMMARY_MOVES
+    ld b,11
+    call CopyLineToBackground
+    ld hl,END_MAP + 14 * 32 + 3
+    ld de,line_RETURN_TITLE
+    ld b,14
+    call CopyLineToBackground
+    ret
+
 InitializeGame:
     ld hl,TILEMAP1
     ld de,line_LEVEL
     ld b,5
     call CopyLineToBackground
     ret
+
+; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
+DEF END_SCROLL_Y EQU 16 * 8
+DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
+
+DrawSummaryMoves:
+    ld a,[movesOverFlow]
+    cp 1
+    jr z,.overFlow
+    ; B、C、D 分别保存百位、十位、个位的图块编号。
+    ld a,[moves]
+    ld bc,0
+.hundreds:
+    cp 100
+    jr c,.tens
+    sub 100
+    inc b
+    jr .hundreds
+.tens:
+    cp 10
+    jr c,.ones
+    sub 10
+    inc c
+    jr .tens
+.ones:
+    ld d,a
     
-ResetBackground:;hl: TILEMAP0 or TILEMAP1
-    ld bc, 32 * 32
-.loop:
-    ld a, 0
-    ld [hl+], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .loop
+    call WaitVBlank
+    ld hl,END_MAP + 10 * 32 + 8
+    ld a,b
+    cp 0
+    call z, .changezero
+    ld [hl+],a
+    ld a,c
+    cp 0
+    call z, .changezero
+    ld [hl+],a
+    ld a,d
+    cp 0
+    call z, .changezero
+    ld [hl+],a
+    ld a,[movesOverFlow]
+    cp 1
+    jr z, .overFlow
+    ld a,0
+    ld [hl],a
+.changezero:
+    ld a,10
     ret
-    
-CheckSolved:;z if Solved, nz if not Solved 
-  ld a,[number]
-  dec a
-  ld b,a
-  ld hl,puzzle
-  ld c,1
-.loop:
-  ld a,[hl+]
-  cp a,c
-  ret nz
-  inc c
-  dec b
-  jr nz,.loop
-  ret
-    
+.overFlow:
+    ld a,11
+    ld [hl],a
+    ret
+
+; --- Level setup and puzzle state ---
+
 ; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
 ASSERT LOW(TILEMAP1) == 0
 DEF LEVEL1_X EQU 10 - 2
@@ -342,46 +405,35 @@ ResetLevel4:
     call DrawPuzzle
     ret
 
-; Call during VBlank. DrawPuzzleCell reads puzzleBase and puzzle.
-; [size] is the number of pieces per row and column (2 to 4).
-DrawPuzzle:
-    ld hl,puzzle
-    ld e,l
-    ld d,h
-    ld hl,TILEMAP1
-    ld a,[puzzleBase]
-    ld b,0
-    ld c,a
-    add hl,bc
-    ld a,[size]
-    ld c,a
+CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
+
+    ld a,[number] 
     ld b,a
-    call WaitVBlank
-.line:
-    push hl             ; Save the start of this puzzle row
-.cell:
-    push hl
+.loop:
     ld a,[de]
     inc de
-    push de
-    call DrawCell
-    pop de
-    pop hl
-    inc hl
-    inc hl
-    dec c
-    jr nz,.cell
-    pop hl              ; Restore the row start before advancing
+    ld [hl+],a
     dec b
-    ret z
-    ld a,[size]
-    ld c,a
-    push de
-    ld de,64            ; Two tilemap rows of 32 tiles each
-    add hl,de
-    pop de
-    jr .line
-    
+    jr nz,.loop
+    ret
+
+CheckSolved:;z if Solved, nz if not Solved 
+  ld a,[number]
+  dec a
+  ld b,a
+  ld hl,puzzle
+  ld c,1
+.loop:
+  ld a,[hl+]
+  cp a,c
+  ret nz
+  inc c
+  dec b
+  jr nz,.loop
+  ret
+
+; --- Level 4 generation ---
+
 GenerateRandomLevel4:
   GenerateRandomPuzzle:
     ; 1) 先用终局（level3 就是 1..15,0）填满 puzzle
@@ -546,198 +598,29 @@ IsSolved:
     or a
     ret
 
+; --- Player movement and move count ---
 
-ResetLineToBackground:
-    ; B = PUZZLE_TOP or PUZZLE_BOTTOM
-    ; C = size of the map 
-    ; DE = location of the map
-    ; HL = the place in the background
-
-.loop:
-    ld a,[de]
-    inc de
-
-    add a
-    add a
-    add b
-    
-    ld [hl+],a
-
-    inc a
-    ld [hl+],a
-
-    dec c
-    jr nz,.loop
-
-    ret
-
-; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
-DEF END_SCROLL_Y EQU 16 * 8
-DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
-
-DrawSummaryMoves:
-    ld a,[movesOverFlow]
-    cp 1
-    jr z,.overFlow
-    ; B、C、D 分别保存百位、十位、个位的图块编号。
-    ld a,[moves]
-    ld bc,0
-.hundreds:
-    cp 100
-    jr c,.tens
-    sub 100
-    inc b
-    jr .hundreds
-.tens:
-    cp 10
-    jr c,.ones
-    sub 10
-    inc c
-    jr .tens
-.ones:
-    ld d,a
-    
-    call WaitVBlank
-    ld hl,END_MAP + 10 * 32 + 8
-    ld a,b
-    cp 0
-    call z, .changezero
-    ld [hl+],a
-    ld a,c
-    cp 0
-    call z, .changezero
-    ld [hl+],a
-    ld a,d
-    cp 0
-    call z, .changezero
-    ld [hl+],a
-    ld a,[movesOverFlow]
-    cp 1
-    jr z, .overFlow
-    ld a,0
-    ld [hl],a
-.changezero:
-    ld a,10
-    ret
-.overFlow:
-    ld a,11
-    ld [hl],a
-    ret
-
-InitializeTitle:
-    ld hl, TILEMAP0
-    call ResetBackground
-    ld hl, TILEMAP0
-    ld bc, 230
-    add hl, bc
-    ld de, title1
-    ld b, 7
-    call CopyLineToBackground
-    ld bc, 57
-    add hl, bc
-    ld de, title2
-    ld b, 6
-    call CopyLineToBackground
-    ld bc, 57+32+28+3
-    add hl, bc
-    ld de,line_PRESS_START
-    ld b,12
-    call CopyLineToBackground
-    ld hl,END_MAP + 4 * 32 + 2
-    ld de,line_ALL_CLEAR
-    ld b,16
-    call CopyLineToBackground
-    ld hl,END_MAP + 8 * 32 + 4
-    ld de,line_SUMMARY_MOVES
-    ld b,11
-    call CopyLineToBackground
-    ld hl,END_MAP + 14 * 32 + 3
-    ld de,line_RETURN_TITLE
-    ld b,14
-    call CopyLineToBackground
-    ret
-
-CopyLevel:;hl :location of puzzle or Previous puzzle, de :start of this level
-
-    ld a,[number] 
-    ld b,a
-.loop:
-    ld a,[de]
-    inc de
-    ld [hl+],a
-    dec b
-    jr nz,.loop
-    ret
-    
-; Call during VBlank. Tile 0 is a space.
-ClearSolved:
-    ld hl,SOLVED_POSITION
-    ld b,6
-    ld a,0
-.loop1:
-    ld [hl+],a
-    dec b
-    jr nz,.loop1
-    ret
-
-ResetPuzzle:
-    call ClearSolved
-    ; Clear the largest board area, including all smaller boards.
-    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
-    ld de,32-8
-    ld a,0
-    ld b,8
-    ld c,8
-.loop2:
-    ld [hl+],a
-    dec b
-    jr nz,.loop2
-    add hl,de
-    ld b,8
-    dec c
-    jr nz,.loop2
-    ret
-
-
-CopyTilesToVRAM:
-    ld de, Tiles
-    ld hl, STARTOF(VRAM)
-    ld bc, TilesEnd - Tiles
-.copy:
-    ld a, [de]
-    inc de
-    ld [hl+], a
-    ld [hl+], a
-    dec bc
-    ld a, b
-    or c
-    jr nz, .copy
-    ret
-    
-CopyLineToBackground:;de: the line need to be copy  hl:the position in the background ;b the size of the line
-.loop
-  ld a,[de]
-  ld[hl+],a
-  inc de
-  dec b
-  jr nz,.loop
-  ret
-
-
-SwitchBackground:
-    ldh a,[rLCDC]
-    xor  %00001000
-    ldh [rLCDC],a
-    ret
-   
-
-    
 UpdatePlayer:
     ; current 只包含刚按下的键，一次最多处理一个方向
     ld a,[current]
     and $F0
     ret z
     jp Animove
+
+Animove:
+    call NoneAnimove
+    ret nc
+    call Animation
+    call IncMoves
+    ret
+    
+NoneAnimove:
+    call TryMove
+    ret nc
+    call SwapTile
+    xor a
+    cp 1
+    ret
 
 TryMove: ; carry if movement valid
     ; C = 旧空格下标 P，D = 边长 N，E = 空格列号
@@ -843,22 +726,92 @@ SwapTile: ; do swapping between number and 0 tiles on puzzle in WRAM
     ; [ChatGPT 修改结束] B、C 仍保存两个下标，原框架随后负责刷新这两格。
     ; 已提供：同一个 VBlank 刷新两格，无需动 shadowOAM
     ret
-    
-Animove:
-    call NoneAnimove
-    ret nc
-    call Animation
-    call IncMoves
-    ret
-    
-NoneAnimove:
-    call TryMove
-    ret nc
-    call SwapTile
-    xor a
-    cp 1
+
+IncMoves:
+  ld a,[movesOverFlow]
+  cp 1
+  ret z
+  ld a,[moves]
+  inc a
+  cp 0
+  jr z,.overFlow
+  ld [moves],a
+  ret
+.overFlow:  
+  ld a,1
+  ld [movesOverFlow],a
+  ret
+
+; --- Puzzle rendering ---
+
+ResetPuzzle:
+    call ClearSolved
+    ; Clear the largest board area, including all smaller boards.
+    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
+    ld de,32-8
+    ld a,0
+    ld b,8
+    ld c,8
+.loop2:
+    ld [hl+],a
+    dec b
+    jr nz,.loop2
+    add hl,de
+    ld b,8
+    dec c
+    jr nz,.loop2
     ret
 
+; Call during VBlank. Tile 0 is a space.
+ClearSolved:
+    ld hl,SOLVED_POSITION
+    ld b,6
+    ld a,0
+.loop1:
+    ld [hl+],a
+    dec b
+    jr nz,.loop1
+    ret
+
+; Call during VBlank. DrawPuzzleCell reads puzzleBase and puzzle.
+; [size] is the number of pieces per row and column (2 to 4).
+DrawPuzzle:
+    ld hl,puzzle
+    ld e,l
+    ld d,h
+    ld hl,TILEMAP1
+    ld a,[puzzleBase]
+    ld b,0
+    ld c,a
+    add hl,bc
+    ld a,[size]
+    ld c,a
+    ld b,a
+    call WaitVBlank
+.line:
+    push hl             ; Save the start of this puzzle row
+.cell:
+    push hl
+    ld a,[de]
+    inc de
+    push de
+    call DrawCell
+    pop de
+    pop hl
+    inc hl
+    inc hl
+    dec c
+    jr nz,.cell
+    pop hl              ; Restore the row start before advancing
+    dec b
+    ret z
+    ld a,[size]
+    ld c,a
+    push de
+    ld de,64            ; Two tilemap rows of 32 tiles each
+    add hl,de
+    pop de
+    jr .line
 
 ; A = 格子下标。按第三关当前背景布局画一个 16x16 数字块。
 ; 只在 VBlank 内调用，使用 AF、BC、DE、HL。
@@ -907,6 +860,31 @@ DrawCell:
     ld [hl],a
     ret
 
+ResetLineToBackground:
+    ; B = PUZZLE_TOP or PUZZLE_BOTTOM
+    ; C = size of the map 
+    ; DE = location of the map
+    ; HL = the place in the background
+
+.loop:
+    ld a,[de]
+    inc de
+
+    add a
+    add a
+    add b
+    
+    ld [hl+],a
+
+    inc a
+    ld [hl+],a
+
+    dec c
+    jr nz,.loop
+
+    ret
+
+; --- Sprite animation and OAM ---
 
 Animation:;
     call WaitVBlank
@@ -1090,27 +1068,6 @@ ENDR
     jp nz,.down
     jp .finish
 
-
-IncMoves:
-  ld a,[movesOverFlow]
-  cp 1
-  ret z
-  ld a,[moves]
-  inc a
-  cp 0
-  jr z,.overFlow
-  ld [moves],a
-  ret
-.overFlow:  
-  ld a,1
-  ld [movesOverFlow],a
-  ret
-WaitVBlank:
-    ld a, [rLY]
-    cp 144
-    jr nz, WaitVBlank
-    ret
-
 CopyShadowOAMtoOAM:
   ld hl, shadowOAM
   ld de, STARTOF(OAM)
@@ -1130,8 +1087,8 @@ CopyShadowOAMtoOAM:
   inc e
   dec b
   jr nz, .loop
-  ret    
-    
+  ret
+
 ResetOAM:
 ; input: HL: location of OAM or Shadow OAM
     ld b, 40 * 4
@@ -1141,7 +1098,58 @@ ResetOAM:
     dec b
     jr nz, .loop
     ret
-    
+
+; --- Background and tile transfers ---
+
+ResetBackground:;hl: TILEMAP0 or TILEMAP1
+    ld bc, 32 * 32
+.loop:
+    ld a, 0
+    ld [hl+], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .loop
+    ret
+
+CopyLineToBackground:;de: the line need to be copy  hl:the position in the background ;b the size of the line
+.loop
+  ld a,[de]
+  ld[hl+],a
+  inc de
+  dec b
+  jr nz,.loop
+  ret
+
+CopyTilesToVRAM:
+    ld de, Tiles
+    ld hl, STARTOF(VRAM)
+    ld bc, TilesEnd - Tiles
+.copy:
+    ld a, [de]
+    inc de
+    ld [hl+], a
+    ld [hl+], a
+    dec bc
+    ld a, b
+    or c
+    jr nz, .copy
+    ret
+
+SwitchBackground:
+    ldh a,[rLCDC]
+    xor  %00001000
+    ldh [rLCDC],a
+    ret
+
+; --- Display timing and input ---
+
+WaitVBlank:
+    ld a, [rLY]
+    cp 144
+    jr nz, WaitVBlank
+    ret
+
 readKeys:
   ld    a,$20
   ldh   [rP1],a   
@@ -1170,8 +1178,7 @@ readKeys:
   ld    a,$30         ; reset rP1
   ldh   [rP1],a
   ret
-  
-  
+
 SECTION "Data", ROM0
 Tiles:
     DB $00,$00,$00,$00,$00,$00,$00,$00 ; null
