@@ -54,7 +54,7 @@ EntryPoint:;background1 for the title , background2 for the game
     call   ResetOAM
     ld hl,TILEMAP0
     call ResetBackground
-    call InitializeTitle
+    call InitTitleAndEndScreens
     ld hl, TILEMAP1
     call ResetBackground
     call InitializeGame
@@ -76,16 +76,16 @@ TitleLoop:
     ld a,1
     ld [currentLevel],a
     ld a,0
-    ld [UndoCount],a
+    ld [canUndo],a
     call WaitVBlank
     call SwitchBackground
     jr InitLevel
  
 InitLevel:
     call WaitVBlank
-    call ResetPuzzle
+    call ClearPuzzleArea
     ld a,0
-    ld [UndoCount],a
+    ld [canUndo],a
 
     ld a, [currentLevel]
     cp 1
@@ -116,17 +116,17 @@ PlayingLoop:
     call readKeys
     ld a,c
     bit 3,a
-    jp nz,ChangeToTitle
+    jp nz,ReturnToTitle
     
     ld a,c
     bit 1,a
     jp nz,InitLevel
 
-    call UpdatePlayer
+    call HandleMoveInput
 
     ld a,[current]
     bit 0,a
-    call nz,Undo 
+    call nz,UndoMove 
 
     call CheckSolved
     jp z, .ChangeToSolved
@@ -150,7 +150,7 @@ SolvedLoop:
     call readKeys
     ld a,c
     bit 3,a
-    jp nz,ChangeToTitle
+    jp nz,ReturnToTitle
     
     ld a,c
     bit 0,a
@@ -193,20 +193,20 @@ EndLoop:
     ld [moveOverflow],a
     ld [rSCY],a
     jp TitleLoop
-ChangeToTitle:
+ReturnToTitle:
   ld a,0
   ld [moveCount],a
   ld [moveOverflow],a
   call WaitVBlank
   call SwitchBackground
-  call ResetPuzzle
+  call ClearPuzzleArea
   jp TitleLoop
 
 SECTION "Functions", ROM0
 
 ; --- Screen initialization and move summary ---
 
-InitializeTitle:
+InitTitleAndEndScreens:
     ld hl, TILEMAP0
     call ResetBackground
     ld hl, TILEMAP0
@@ -319,7 +319,7 @@ ResetLevel1:;back to the start of level1 except the background
     add a
     ld [cellCount],a
     ld a,3
-    ld [emptyPos],a
+    ld [emptyIndex],a
     ld a,8 + LEVEL1_X * 8
     ld [originX],a
     ld a,16 + LEVEL1_Y * 8
@@ -345,7 +345,7 @@ ResetLevel2:
     ld a,9
     ld [cellCount],a
     ld a,8
-    ld [emptyPos],a
+    ld [emptyIndex],a
     ld a,8 + LEVEL2_X * 8
     ld [originX],a
     ld a,16 + LEVEL2_Y * 8
@@ -373,7 +373,7 @@ ResetLevel3:
     ld a,16
     ld [cellCount],a
     ld a,15
-    ld [emptyPos],a
+    ld [emptyIndex],a
     ld a,8 + LEVEL3_X * 8
     ld [originX],a
     ld a,16 + LEVEL3_Y * 8
@@ -399,13 +399,13 @@ ResetLevel4:
     ld a,16
     ld [cellCount],a
     ld a,15
-    ld [emptyPos],a
+    ld [emptyIndex],a
     ld a,8 + LEVEL3_X * 8
     ld [originX],a
     ld a,16 + LEVEL3_Y * 8
     ld [originY],a
     ld hl,puzzle
-    ld de,level4
+    ld de,level4StartBoard
     call CopyLevel
 
     ld hl,TILEMAP1 + 5
@@ -447,7 +447,7 @@ CheckSolved:;z if Solved, nz if not Solved
 ; --- Level 4 generation ---
 
 GenerateRandomLevel4:
-    ; 先设好 4x4 棋盘尺寸（后面借用 TryMove 时需要）
+    ; 先设好 4x4 棋盘尺寸（后面借用 CheckMove 时需要）
     ld a,4
     ld [boardSize],a
     ld a,16
@@ -460,7 +460,7 @@ GenerateRandomLevel4:
 
     ; 2) 第 3 关初始布局的空格就在右下角（下标 15）
     ld a,15
-    ld [emptyPos],a
+    ld [emptyIndex],a
 
     ; 3) 用 DIV 和已走步数混合做种子；若恰好是 0，给个非零初值
     ld a,[rDIV]
@@ -475,34 +475,34 @@ GenerateRandomLevel4:
 
     ; 4) 先乱走 200 步
     ld a,200
-    ld [randSteps],a
+    ld [shuffleStepsLeft],a
 .shuffle
-    call RandomStep
-    ld a,[randSteps]
+    call MakeRandomMove
+    ld a,[shuffleStepsLeft]
     dec a
-    ld [randSteps],a
+    ld [shuffleStepsLeft],a
     jr nz,.shuffle
 
     ; 5) 一直走到：空格回到右下角(15) 且 不是终局
 .finish
-    ld a,[emptyPos]
+    ld a,[emptyIndex]
     cp 15
     jr nz,.more
     call CheckSolved
     jr nz,.done             ; 不是终局 → 可以收工
 .more
-    call RandomStep
+    call MakeRandomMove
     jr .finish
 .done
-    ld hl,level4
+    ld hl,level4StartBoard
     ld de,puzzle
     call CopyLevel
     ret
 
-; 随机做一步合法滑动：用 TryMove 判断方向是否走得通，用 SwapTile 完成交换
-RandomStep:
+; 随机做一步合法滑动：用 CheckMove 判断方向是否走得通，用 SwapTile 完成交换
+MakeRandomMove:
 .pick
-    call NextDirection          ; A = 0..3（0 上、1 下、2 左、3 右）
+    call NextRandomDirection          ; A = 0..3（0 上、1 下、2 左、3 右）
     cp 0
     jr z,.up
     cp 1
@@ -521,13 +521,13 @@ RandomStep:
     ld a,%00100000              ; 左：bit 5
 .go
     ld [current],a
-    call TryMove                ; 合法：进位=1、B=来源下标、C=旧空格下标
+    call CheckMove                ; 合法：进位=1、B=来源下标、C=旧空格下标
     jr nc,.pick                 ; 不合法：换个方向重试
-    call SwapTile               ; 交换并更新 emptyPos
+    call SwapTile               ; 交换并更新 emptyIndex
     ret
 
 ; 8 位 LFSR（周期 255），返回 0..3 的方向
-NextDirection:
+NextRandomDirection:
     ld a,[randState]
     sla a
     jr nc,.no_xor
@@ -540,20 +540,20 @@ NextDirection:
 
 ; --- Player movement and move count ---
 
-Undo:
-    ld a,[UndoCount]
+UndoMove:
+    ld a,[canUndo]
     cp 0
     ret z
-    ld a,[previousStep]
+    ld a,[undoDirection]
     ld [current],a
     call Animove
     ld a,0
-    ld [UndoCount],a
+    ld [canUndo],a
     call DecMoves
     ret
 
 
-UpdatePlayer:
+HandleMoveInput:
     ; current 只包含刚按下的键，一次最多处理一个方向
     ld a,[current]
     and $F0
@@ -561,7 +561,7 @@ UpdatePlayer:
     jp Animove
 
 Animove:
-    call NoneAnimove
+    call TryApplyMove
     ret nc
     ld a,[current]
     ;change the up to down, down to up, left to right, right to left
@@ -586,27 +586,27 @@ Animove:
     ld a,%1000000
 
 .end:
-    ld [previousStep],a
+    ld [undoDirection],a
     ld a,1
-    ld [UndoCount],a
-    call Animation
+    ld [canUndo],a
+    call AnimateTileSlide
     call IncMoves
     ret
     
-NoneAnimove:
-    call TryMove
+TryApplyMove:
+    call CheckMove
     ret nc
     call SwapTile
     xor a
     cp 1
     ret
 
-TryMove: ; carry if movement valid
+CheckMove: ; carry if movement valid
     ; C = 旧空格下标 P，D = 边长 N，E = 空格列号
     ; B 留给你保存要移动的数字块下标（不是数字本身）
     ld a,[boardSize]
     ld d,a
-    ld a,[emptyPos]
+    ld a,[emptyIndex]
     ld c,a
 .column:
     cp d
@@ -627,7 +627,7 @@ TryMove: ; carry if movement valid
     jr .invalid
     ; [ChatGPT 修改 1/3] 方向指数字块的移动方向。目标永远是空格 C。
     ; 例如 4x4 棋盘，C=15 时按右，来源是 14，数字填到 15。
-    ; 无效时直接 ret，返回调用 UpdatePlayer 的主循环，不修改棋盘。
+    ; 无效时直接 ret，返回调用 HandleMoveInput 的主循环，不修改棋盘。
 .moveRight:
     ld a, e
     or a                 ; 新增。ld 不更新 Z，or a 保持 A 的值，同时检测 A 是否为 0
@@ -701,7 +701,7 @@ SwapTile: ; do swapping between number and 0 tiles on puzzle in WRAM
     xor a                ; A = 0，因为数字移走了，来源现在应当为空
     ld [de],a            ; 原来源格清零。此时棋盘中又只剩一个 0
     ld a,b               ; B=14 是新空格的下标，与刚才搬动的数字 15 不同
-    ld [emptyPos],a      ; 下一次按键从新位置开始判断
+    ld [emptyIndex],a      ; 下一次按键从新位置开始判断
     ; [ChatGPT 修改结束] B、C 仍保存两个下标，原框架随后负责刷新这两格。
     ; 已提供：同一个 VBlank 刷新两格，无需动 shadowOAM
     ret
@@ -713,10 +713,10 @@ IncMoves:
   ld a,[moveCount]
   inc a
   cp 0
-  jr z,.overFlow
+  jr z,.overflow
   ld [moveCount],a
   ret
-.overFlow:  
+.overflow:  
   ld a,1
   ld [moveOverflow],a
   ret
@@ -732,7 +732,7 @@ DecMoves:
 
 ; --- Puzzle rendering ---
 
-ResetPuzzle:
+ClearPuzzleArea:
     call ClearSolved
     ; Clear the largest board area, including all smaller boards.
     ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
@@ -740,14 +740,14 @@ ResetPuzzle:
     ld a,0
     ld b,8
     ld c,8
-.loop2:
+.clearTiles:
     ld [hl+],a
     dec b
-    jr nz,.loop2
+    jr nz,.clearTiles
     add hl,de
     ld b,8
     dec c
-    jr nz,.loop2
+    jr nz,.clearTiles
     ret
 
 ; Call during VBlank. Tile 0 is a space.
@@ -755,10 +755,10 @@ ClearSolved:
     ld hl,SOLVED_POSITION
     ld b,6
     ld a,0
-.loop1:
+.clearText:
     ld [hl+],a
     dec b
-    jr nz,.loop1
+    jr nz,.clearText
     ret
 
 ; Call during VBlank. DrawPuzzleCell reads puzzleBase and puzzle.
@@ -783,7 +783,7 @@ DrawPuzzle:
     ld a,[de]
     inc de
     push de
-    call DrawCell
+    call DrawCellAtHL
     pop de
     pop hl
     inc hl
@@ -828,10 +828,10 @@ DrawPuzzleCell: ;modify TILEMAPS1 in VRAM
     ld e,a
     add hl,de
     ld a,b
-    call DrawCell
+    call DrawCellAtHL
     ret
 
-DrawCell:
+DrawCellAtHL:
     add a,a
     add a,a
     add a,PUZZLE_TOP
@@ -874,7 +874,7 @@ ResetLineToBackground:
 
 ; --- Sprite animation and OAM ---
 
-Animation:;
+AnimateTileSlide:;
     call WaitVBlank
     push bc
     call DrawPuzzleCell
@@ -1289,14 +1289,14 @@ SECTION "Variables", WRAM0
     puzzle: DS 16
     originX: DS 1
     originY: DS 1
-    previousStep: DS 1
-    UndoCount: DS 1
+    undoDirection: DS 1
+    canUndo: DS 1
     puzzleBase: DS 1 ; Tile offset from TILEMAP1 to the top-left of the board
     
-    level4:DS 16
-    emptyPos: DS 1
+    level4StartBoard:DS 16
+    emptyIndex: DS 1
     randState: DS 1
-    randSteps: DS 1
+    shuffleStepsLeft: DS 1
     
 
 SECTION "shadowOAM",WRAM0
