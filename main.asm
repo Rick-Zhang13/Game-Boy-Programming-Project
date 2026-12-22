@@ -1056,78 +1056,48 @@ ENDR
     jp DrawPuzzleCell
     
     ret
-.moveRight:
-    ld c, 8
-.right:
-    ld hl, shadowOAM 
-    inc hl
-REPT 4
-    inc [hl]
-    inc[hl]
-    inc hl
-    inc hl
-    inc hl
-    inc hl
-ENDR
-    call WaitVBlank
-    call CopyShadowOAMtoOAM
-    dec c
-    jp nz, .right
-    jp .finish 
+.moveRight:  ; restructured the movements, gathers repeated work.
+    ld d, 2
+    ld e, 1
+    jr .startMove
 .moveLeft:
-    ld c,8
-.left:
-    ld hl,shadowOAM + 1
-REPT 4
-    dec [hl]
-    dec [hl]
-    inc hl
-    inc hl
-    inc hl
-    inc hl
-ENDR
-    call WaitVBlank
-    call CopyShadowOAMtoOAM
-    dec c
-    jp nz,.left
-    jp .finish
-
+    ld d, -2
+    ld e, 1 
+    jr .startMove
 .moveUp:
-    ld c,8
-.up:
-    ld hl,shadowOAM
-REPT 4
-    dec [hl]
-    dec [hl]
-    inc hl
-    inc hl
-    inc hl
-    inc hl
-ENDR
-    call WaitVBlank
-    call CopyShadowOAMtoOAM
-    dec c
-    jp nz,.up
-    jp .finish
-
+    ld d, -2
+    ld e, 0
+    jr .startMove
 .moveDown:
+    ld d, 2
+    ld e, 0
+    jr .startMove
+.startMove: ; all moves, C = times of D moves
     ld c,8
-.down:
+.moveLoop: ; D = +-2( pixel distance of each move), E refers X or Y
     ld hl,shadowOAM
+    ld a,e
+    or a
+    jr z,.update ; E = 0, modify Y
+    inc hl          ; E = 1，modify X
+.update:
 REPT 4
-    inc [hl]
-    inc [hl]
-    inc hl
+    ld a,[hl]
+    add a,d
+    ld [hl+],a
     inc hl
     inc hl
     inc hl
 ENDR
+    push de
     call WaitVBlank
     call CopyShadowOAMtoOAM
+    pop de
     dec c
-    jp nz,.down
+    jr nz,.moveLoop
     jp .finish
 
+    
 CopyShadowOAMtoOAM:
   ld hl, shadowOAM
   ld de, STARTOF(OAM)
@@ -1372,8 +1342,8 @@ SECTION "Titles",ROM0
     title1: DB "SLIDING"
     title2: DB "PUZZLE "
     level1: DB 2,3,1,0
-    level2: DB 2,6,5,1,3,8,4,7,0
-    level3: DB 2,6,4,8,1,3,12,11,5,7,10,15,9,13,14,0
+    level2: DB 1,2,3,4,8,5,7,6,0
+    level3: DB 1,2,3,4,5,6,7,8,9,10,15,11,13,14,12,0
     line_LEVEL: DB "LEVEL"
     line_PRESS_START: DB "PRESS  START"
     line_UNDO: DB "UNDO"
