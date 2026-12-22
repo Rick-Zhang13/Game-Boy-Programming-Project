@@ -447,14 +447,20 @@ CheckSolved:;z if Solved, nz if not Solved
 ; --- Level 4 generation ---
 
 GenerateRandomLevel4:
-  GenerateRandomPuzzle:
+    ; 先设好 4x4 棋盘尺寸（后面借用 TryMove 时需要）
+    ld a,4
+    ld [boardSize],a
+    ld a,16
+    ld [cellCount],a
+
     ; 1) 从第三关的初始布局开始打乱
     ld hl,puzzle
     ld de,level3
     call CopyLevel
 
-    ; 2) 找到空格位置
-    call FindEmpty
+    ; 2) 第 3 关初始布局的空格就在右下角（下标 15）
+    ld a,15
+    ld [emptyPos],a
 
     ; 3) 用 DIV 和已走步数混合做种子；若恰好是 0，给个非零初值
     ld a,[rDIV]
@@ -482,7 +488,7 @@ GenerateRandomLevel4:
     ld a,[emptyPos]
     cp 15
     jr nz,.more
-    call IsSolved
+    call CheckSolved
     jr nz,.done             ; 不是终局 → 可以收工
 .more
     call RandomStep
@@ -493,93 +499,31 @@ GenerateRandomLevel4:
     call CopyLevel
     ret
 
-; 在 puzzle[0..15] 里找值 0 的下标，存到 emptyPos
-FindEmpty:
-    ld hl,puzzle
-    ld c,0
-.loop
-    ld a,[hl]
-    or a
-    jr z,.found
-    inc hl
-    inc c
-    ld a,c
-    cp 16
-    jr nz,.loop
-    ld c,15
-.found
-    ld a,c
-    ld [emptyPos],a
-    ret
-
-; 随机做一步合法滑动（空格和相邻块交换）
+; 随机做一步合法滑动：用 TryMove 判断方向是否走得通，用 SwapTile 完成交换
 RandomStep:
-    ld a,[emptyPos]
-    ld c,a
 .pick
-    call NextDirection
+    call NextDirection          ; A = 0..3（0 上、1 下、2 左、3 右）
     cp 0
     jr z,.up
     cp 1
     jr z,.down
     cp 2
     jr z,.left
-    ; 右
-    ld a,c
-    and 3
-    cp 3
-    jr z,.pick
-    ld a,c
-    inc a
-    jr .have_src
+    ld a,%00010000              ; 右：current 的 bit 4
+    jr .go
 .up
-    ld a,c
-    cp 4
-    jr c,.pick
-    sub 4
-    jr .have_src
+    ld a,%01000000              ; 上：bit 6
+    jr .go
 .down
-    ld a,c
-    cp 12
-    jr nc,.pick
-    add 4
-    jr .have_src
+    ld a,%10000000              ; 下：bit 7
+    jr .go
 .left
-    ld a,c
-    and 3
-    jr z,.pick
-    ld a,c
-    dec a
-.have_src
-    ld b,a                  ; B = 要滑进空格的块的下标
-
-    ; DE = &puzzle[src]
-    ld hl,puzzle
-    ld a,b
-    add a,l
-    ld l,a
-    ld a,h
-    adc a,0
-    ld h,a
-    ld d,h
-    ld e,l
-
-    ; HL = &puzzle[empty]
-    ld hl,puzzle
-    ld a,c
-    add a,l
-    ld l,a
-    ld a,h
-    adc a,0
-    ld h,a
-
-    ; 交换
-    ld a,[de]
-    ld [hl],a
-    ld a,0
-    ld [de],a
-    ld a,b
-    ld [emptyPos],a
+    ld a,%00100000              ; 左：bit 5
+.go
+    ld [current],a
+    call TryMove                ; 合法：进位=1、B=来源下标、C=旧空格下标
+    jr nc,.pick                 ; 不合法：换个方向重试
+    call SwapTile               ; 交换并更新 emptyPos
     ret
 
 ; 8 位 LFSR（周期 255），返回 0..3 的方向
@@ -592,22 +536,6 @@ NextDirection:
     ld [randState],a
     swap a
     and 3
-    ret
-
-;return Z=1 if the puzzle is solved, Z=0 if not solved
-IsSolved:
-    ld hl,puzzle
-    ld d,1
-.loop
-    ld a,[hl+]
-    cp d
-    ret nz
-    inc d
-    ld a,d
-    cp 16
-    jr nz,.loop
-    ld a,[hl]
-    or a
     ret
 
 ; --- Player movement and move count ---
@@ -1401,9 +1329,7 @@ SECTION "Variables", WRAM0
     emptyPos: DS 1
     randState: DS 1
     randSteps: DS 1
-    rowsLeft: DS 1
     
 
 SECTION "shadowOAM",WRAM0
 shadowOAM: DS 160
-
