@@ -44,7 +44,7 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rSCY], a
     ld [moveCount],a
     ld[moveOverflow],a
-    ld a, %11111100 ; black and white palette
+    ld a, %11110000 ; 精灵颜色编号 1 为不透明白色，3 为黑色
     ld [rOBP0], a
 
     call   CopyTilesToVRAM
@@ -75,11 +75,9 @@ TitleLoop:
 .ChangeToLevel1:
     ld a,1
     ld [currentLevel],a
-    ld a,0
-    ld [canUndo],a
     call WaitVBlank
     call SwitchBackground
-    jr InitLevel
+    
  
 InitLevel:
     call WaitVBlank
@@ -126,7 +124,7 @@ PlayingLoop:
 
     ld a,[current]
     bit 0,a
-    call nz,UndoMove 
+    call nz,UndoMove
 
     call CheckSolved
     jp z, .ChangeToSolved
@@ -138,12 +136,12 @@ DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
 DEF SOLVED_LENGTH EQU 6
 
 .ChangeToSolved:
-  call WaitVBlank
-  ld hl,SOLVED_POSITION
-  ld de,line_SOLVED
-  ld b,SOLVED_LENGTH
-  call CopyLineToBackground
-  jp SolvedLoop
+    call WaitVBlank
+    ld hl,SOLVED_POSITION
+    ld de,line_SOLVED
+    ld b,SOLVED_LENGTH
+    call CopyLineToBackground
+    jp SolvedLoop
   
     
 SolvedLoop:
@@ -303,7 +301,6 @@ DrawSummaryMoves:
 ; --- Level setup and puzzle state ---
 
 ; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
-ASSERT LOW(TILEMAP1) == 0
 DEF LEVEL1_X EQU 10 - 2
 DEF LEVEL1_Y EQU 9 - 2
 DEF LEVEL2_X EQU 10 - 3
@@ -542,7 +539,7 @@ NextRandomDirection:
 
 UndoMove:
     ld a,[canUndo]
-    cp 0
+    or a
     ret z
     ld a,[undoDirection]
     ld [current],a
@@ -708,11 +705,10 @@ SwapTile: ; do swapping between number and 0 tiles on puzzle in WRAM
 
 IncMoves:
   ld a,[moveOverflow]
-  cp 1
-  ret z
+  and a
+  ret nz
   ld a,[moveCount]
   inc a
-  cp 0
   jr z,.overflow
   ld [moveCount],a
   ret
@@ -723,8 +719,8 @@ IncMoves:
 
 DecMoves:
   ld a,[moveOverflow]
-  cp 1
-  ret z
+  and a
+  ret nz
   ld a,[moveCount]
   dec a
   ld [moveCount],a
@@ -848,30 +844,6 @@ DrawCellAtHL:
     ld [hl],a
     ret
 
-ResetLineToBackground:
-    ; B = PUZZLE_TOP or PUZZLE_BOTTOM
-    ; C = size of the map 
-    ; DE = location of the map
-    ; HL = the place in the background
-
-.loop:
-    ld a,[de]
-    inc de
-
-    add a
-    add a
-    add b
-    
-    ld [hl+],a
-
-    inc a
-    ld [hl+],a
-
-    dec c
-    jr nz,.loop
-
-    ret
-
 ; --- Sprite animation and OAM ---
 
 AnimateTileSlide:;
@@ -889,7 +861,7 @@ AnimateTileSlide:;
     ld a,[hl]
     add a,a
     add a,a
-    add a,PUZZLE_TOP
+    add a,SLIDE_TOP
     ld hl,shadowOAM + 2
 REPT 4
     ld [hl],a
@@ -954,8 +926,8 @@ ENDR
     add a, 8
     ld [hl+], a
     inc hl
-    inc hl
-    call WaitVBlank
+    ; 同一帧把起点换成空格并显示精灵，避免数字消失一帧。
+    call DrawPuzzleCell
     call CopyShadowOAMtoOAM
     ld a,[current]
     bit 4,a
@@ -1090,7 +1062,22 @@ CopyTilesToVRAM:
     ld a, b
     or c
     jr nz, .copy
+    ; 紧接背景图块，生成一套滑动精灵专用的拼图图块。
+    ld de, PuzzleTiles
+    ld bc, TilesEnd - PuzzleTiles
+.slide:
+    ld a, $FF
+    ld [hl+], a     ; 低位全为 1，避免透明像素 00
+    ld a, [de]
+    inc de
+    ld [hl+], a     ; 高位取原图，得到白色 01 或黑色 11
+    dec bc
+    ld a, b
+    or c
+    jr nz, .slide
     ret
+
+
 
 SwitchBackground:
     ldh a,[rLCDC]
@@ -1262,7 +1249,7 @@ PuzzleTiles:
 TilesEnd:
 
 DEF PUZZLE_TOP EQU 38
-DEF PUZZLE_BOTTOM EQU PUZZLE_TOP + 2
+DEF SLIDE_TOP EQU (TilesEnd - Tiles) / 8
 
 SECTION "Titles",ROM0
     title1: DB "SLIDING"
