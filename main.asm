@@ -483,16 +483,47 @@ GenerateRandomLevel4:
     ld [randSteps],a
     jr nz,.shuffle
 
-    ; 5) 一直走到：空格回到右下角(15) 且 不是终局
-.finish
-    ld a,[emptyPos]
-    cp 15
-    jr nz,.more
+    ; 5) 强制把空格推到右下角。
+    ;    按键方向是数字块的移动方向，所以：
+    ;    让空格右移要按“左”，让空格下移要按“上”。
+    ld a,5
+    ld [randSteps],a
+.force_right
+    ld a,%00100000          ; 左：右边的块滑入空格，空格右移
+    ld [current],a
+    call NoneAnimove
+    ld a,[randSteps]
+    dec a
+    ld [randSteps],a
+    jr nz,.force_right
+
+    ld a,5
+    ld [randSteps],a
+.force_down
+    ld a,%01000000          ; 上：下面的块滑入空格，空格下移
+    ld [current],a
+    call NoneAnimove
+    ld a,[randSteps]
+    dec a
+    ld [randSteps],a
+    jr nz,.force_down
+
+    ; 6) 空格已在 15；如果恰好是终局，用固定的角上 4 步循环打破它：
+    ;    右、下、左、上。四步是合法滑动，最后空格仍在 15，但棋盘一定不再是终局。
     call CheckSolved
-    jr nz,.done             ; 不是终局 → 可以收工
-.more
-    call RandomStep
-    jr .finish
+    jr nz,.done
+    ld a,%00010000          ; 右
+    ld [current],a
+    call NoneAnimove
+    ld a,%10000000          ; 下
+    ld [current],a
+    call NoneAnimove
+    ld a,%00100000          ; 左
+    ld [current],a
+    call NoneAnimove
+    ld a,%01000000          ; 上
+    ld [current],a
+    call NoneAnimove
 .done
     ld hl,level4
     ld de,puzzle
