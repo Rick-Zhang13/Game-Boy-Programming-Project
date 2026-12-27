@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="1020" viewBox="0 0 1000 1020">
+<title>Sliding Puzzle — Finite State Machine</title>
+<desc>START begins level one. Solve four puzzles and press A after each. B resets the current puzzle. START returns to the title.</desc>
+<rect width="1000" height="1020" fill="white"/>
+<defs>
+<marker id="head" markerWidth="13" markerHeight="12" refX="12" refY="6" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L13 6 0 12Z" fill="#33485d"/></marker>
+</defs>
+<g fill="none" stroke="#33485d" stroke-width="2.4" marker-end="url(#head)">
+<g id="progression">
+<path d="M455 33V78"/>
+<path d="M455 154V267"/>
+<path d="M455 343V482"/>
+<path d="M455 558V697"/>
+<path d="M455 773V902"/>
+</g>
+<g id="return-to-title">
+<path d="M313 520H222Q206 520 206 504V158Q206 142 222 142H322"/>
+<path d="M313 735H146Q130 735 130 719V132Q130 116 146 116H313"/>
+<path d="M313 940H70Q54 940 54 924V106Q54 90 70 90H322"/>
+</g>
+<g id="playing-inputs">
+<path d="M391 482V465C391 421 268 421 268 468Q268 499 312 499H319"/>
+<path d="M319 541H312Q268 541 268 572C268 619 391 619 391 575V558"/>
+</g>
+<g id="reset-and-advance">
+<path d="M597 520H774Q790 520 790 504V347Q790 331 774 331H588"/>
+<path d="M597 735H851Q867 735 867 719V321Q867 305 851 305H597"/>
+<path d="M551 773V803Q551 819 567 819H928Q944 819 944 803V295Q944 279 928 279H588"/>
+</g>
+</g>
+<circle cx="455" cy="33" r="10" fill="#23374a"/>
+<g stroke-width="2.5">
+<rect x="314" y="79" width="282" height="74" rx="37" fill="#e4efff" stroke="#3467af"/>
+<rect x="314" y="268" width="282" height="74" rx="37" fill="#f1f4f7" stroke="#657489"/>
+<rect x="314" y="483" width="282" height="74" rx="37" fill="#e1f5ec" stroke="#16785c"/>
+<rect x="314" y="698" width="282" height="74" rx="37" fill="#e1f5ec" stroke="#16785c"/>
+<rect x="314" y="903" width="282" height="74" rx="37" fill="#fff0da" stroke="#bc6a14"/>
+</g>
+<g font-family="Arial, sans-serif" text-anchor="middle" fill="#182e43">
+<g font-size="25" font-weight="bold">
+<text x="455" y="125">Title</text>
+<text x="455" y="314">Level Initialization</text>
+<text x="455" y="529">Playing</text>
+<text x="455" y="744">Level Solved</text>
+<text x="455" y="949">Game Completed</text>
+</g>
+<g font-size="20">
+<g text-anchor="start">
+<text x="473" y="217">START / Level ← 1</text>
+<text x="473" y="419">Initialization Complete</text>
+<text x="473" y="634">[Puzzle Solved]</text>
+<text x="473" y="864">A [Level = 4]</text>
+</g>
+<text x="217" y="550">START</text>
+<text x="222" y="719">START</text>
+<text x="184" y="924">START</text>
+<text x="329" y="388">D-pad [Valid Move] <tspan x="329" y="413">/ Move Tile</tspan></text>
+<text x="329" y="637">A [canUndo = 1] <tspan x="329" y="662">/ Undo Move</tspan></text>
+<text x="693" y="504">B / Reset Level</text>
+<text x="732" y="719">B / Reset Level</text>
+<text x="749" y="803">A [Level &lt; 4] / Level++</text>
+</g></g></svg>

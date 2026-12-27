@@ -44,7 +44,7 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rSCY], a
     ld [moveCount],a
     ld[moveOverflow],a
-    ld a, %11110000 ; 精灵颜色编号 1 为不透明白色，3 为黑色
+    ld a, %11110000 ; the color palette for the title screen and black for 11, 10 and white for 00, 01
     ld [rOBP0], a
 
     call   CopyTilesToVRAM
@@ -78,7 +78,6 @@ TitleLoop:
     call WaitVBlank
     call SwitchBackground
     
- 
 InitLevel:
     call WaitVBlank
     call ClearPuzzleArea
@@ -114,18 +113,21 @@ PlayingLoop:
     call readKeys
     ld a,c
     bit 3,a
-    jp nz,ReturnToTitle
+    jp nz, ReturnToTitle
     
     ld a,c
     bit 1,a
-    jp nz,InitLevel
+    jp nz, InitLevel
 
+    ; Handle undo and movement as mutually exclusive actions.
+    bit 0,a
+    jr z,.move
+    call UndoMove
+    jr .checkSolved
+.move:
     call HandleMoveInput
 
-    ld a,[current]
-    bit 0,a
-    call nz,UndoMove
-
+.checkSolved:
     call CheckSolved
     jp z, .ChangeToSolved
     call WaitVBlank
@@ -135,13 +137,13 @@ PlayingLoop:
 DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
 DEF SOLVED_LENGTH EQU 6
 
-.ChangeToSolved:
+.ChangeToSolved:; put the "Solved" message to the screen and turned to the solved loop
     call WaitVBlank
     ld hl,SOLVED_POSITION
     ld de,line_SOLVED
     ld b,SOLVED_LENGTH
     call CopyLineToBackground
-    jp SolvedLoop
+    jr SolvedLoop
   
     
 SolvedLoop:
@@ -152,7 +154,7 @@ SolvedLoop:
     
     ld a,c
     bit 0,a
-    jp nz,.nextLevel
+    jr nz,.nextLevel
     
     ld a,c
     bit 1,a
@@ -168,7 +170,7 @@ SolvedLoop:
     cp 4
     call z,GenerateRandomLevel4
     cp 5
-    jp z,.ChangeToEnd
+    jr z,.ChangeToEnd
     jp InitLevel
 .ChangeToEnd:
     call DrawSummaryMoves
@@ -592,26 +594,23 @@ Animove:
     call TryApplyMove
     ret nc
     ld a,[current]
-    ;change the up to down, down to up, left to right, right to left
-    cp %10000
-    jr z,.down
-    cp %100000
-    jr z,.up
-    cp %1000000
-    jr z,.right
-    cp %10000000
-    jr z,.left
-.down:
+    ; Match CheckMove's priority when several buttons are pressed.
+    bit 4,a
+    jr nz,.undoLeft
+    bit 5,a
+    jr nz,.undoRight
+    bit 6,a
+    jr nz,.undoDown
+    ld a,%01000000
+    jr .end
+.undoLeft:
     ld a,%100000
     jr .end
-.up:
+.undoRight:
     ld a,%10000
     jr .end
-.right:
+.undoDown:
     ld a,%10000000
-    jr .end
-.left:
-    ld a,%1000000
 
 .end:
     ld [undoDirection],a
@@ -1303,12 +1302,12 @@ SECTION "Variables", WRAM0
     cellCount: DS 1
     currentLevel: DS 1
     moveCount: DS 1
-    moveOverflow: DS 1
+    moveOverflow: DS 1 ; 1 for overflow, 0 for not overflow
     puzzle: DS 16
     originX: DS 1
     originY: DS 1
-    undoDirection: DS 1
-    canUndo: DS 1
+    undoDirection: DS 1 
+    canUndo: DS 1; 0 for cannot undo, 1 for can undo
     puzzleBase: DS 1 ; Tile offset from TILEMAP1 to the top-left of the board
     
     level4StartBoard:DS 16
