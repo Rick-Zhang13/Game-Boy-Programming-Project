@@ -989,7 +989,7 @@ ENDR
 .startMove:
     ld c,8 ; 8 steps x 2 pixels = 16 pixels.
 .moveLoop: ; C = steps left, D = signed pixel step, E = axis.
-    call WaitNextVBlank ; One OAM update per frame.
+    call WaitVBlank ; Multiple steps can share scanline 144.
     ld hl,STARTOF(OAM)
     ld a,e
     or a
@@ -1077,12 +1077,6 @@ SwitchBackground:
     ret
 
 ; --- Display timing and input ---
-
-WaitNextVBlank: ; Wait for a fresh VBlank before the next OAM update.
-    ld a,[rLY]
-    cp 144
-    jr nc,WaitNextVBlank ; Leave the current VBlank first.
-    jp WaitVBlank ; Wait for LY = 144.
 
 WaitVBlank:
     ld a, [rLY]
