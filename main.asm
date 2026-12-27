@@ -49,9 +49,7 @@ EntryPoint:;background1 for the title , background2 for the game
 
     call   CopyTilesToVRAM
     ld     hl, STARTOF(OAM)
-    call   ResetOAM
-    ld     hl, shadowOAM
-    call   ResetOAM
+    call   ResetOAM ; Clear hardware sprites only. OAM
     ld hl,TILEMAP0
     call ResetBackground
     call InitTitleAndEndScreens
@@ -566,41 +564,40 @@ NextRandomDirection:
     and 3
     ret
 
-; --- Player movement and move count ---
+; Player movement and move count
 
-UndoMove:
+UndoMove: ; Undo the last move if canUndo is set.
     ld a,[canUndo]
     or a
     ret z
     ld a,[undoDirection]
     ld [current],a
-    call Animove
+    call Animove ; Replay the saved direction through the normal slide routine.
     ld a,0
     ld [canUndo],a
-    call DecMoves
+    call DecMoves ; Offset the increment in Animove.
     ret
 
 
-HandleMoveInput:
-    ; current 只包含刚按下的键，一次最多处理一个方向
+HandleMoveInput: ; Dispatch directional input from current.
     ld a,[current]
-    and $F0
+    and $F0 ; Only direction bits trigger a move.
     ret z
     jp Animove
 
-Animove:
+Animove: ; Apply a valid move, record its inverse and animate it.
     call TryApplyMove
-    ret nc
+    ret nc ; Invalid moves leave the board and undo state unchanged.
     ld a,[current]
-    ;change the up to down, down to up, left to right, right to left
-    cp %10000
-    jr z,.down
-    cp %100000
-    jr z,.up
-    cp %1000000
-    jr z,.right
-    cp %10000000
-    jr z,.left
+    ; Save the opposite direction for undo.
+    bit 4,a
+    jr nz,.down
+    bit 5,a
+    jr nz,.up
+    bit 6,a
+    jr nz,.right
+    bit 7,a
+    jr nz,.left
 .down:
     ld a,%100000
     jr .end
@@ -617,32 +614,30 @@ Animove:
     ld [undoDirection],a
     ld a,1
     ld [canUndo],a
-    call AnimateTileSlide
+    call AnimateTileSlide ; B = source index, C = destination index.
     call IncMoves
     ret
-    
-TryApplyMove:
+
+TryApplyMove: ; In: current. On success, carry set, B = source, C = destination.
     call CheckMove
     ret nc
     call SwapTile
     xor a
-    cp 1
+    cp 1 ; Comparing 0 with 1 sets carry after SwapTile.
     ret
 
-CheckMove: ; carry if movement valid
-    ; C = 旧空格下标 P，D = 边长 N，E = 空格列号
-    ; B 留给你保存要移动的数字块下标（不是数字本身）
+CheckMove: ; In: current. Carry set if valid, with B = source and C = empty index.
     ld a,[boardSize]
     ld d,a
     ld a,[emptyIndex]
-    ld c,a
-.column:
+    ld c,a ; C = empty index P, D = board width N.
+.column: ; Compute P mod N by repeated subtraction.
     cp d
     jr c,.ready
     sub d
     jr .column
 .ready:
-    ld e,a              ; P % N，兼容 2、3、4 列
+    ld e,a ; E = empty column.
     ld a,[current]
     bit 4,a
     jr nz,.moveRight
@@ -653,85 +648,75 @@ CheckMove: ; carry if movement valid
     bit 7,a
     jr nz,.moveDown
     jr .invalid
-    ; [ChatGPT 修改 1/3] 方向指数字块的移动方向。目标永远是空格 C。
-    ; 例如 4x4 棋盘，C=15 时按右，来源是 14，数字填到 15。
-    ; 无效时直接 ret，返回调用 HandleMoveInput 的主循环，不修改棋盘。
-.moveRight:
+
+.moveRight: ; Source = P - 1 if P mod N != 0.
     ld a, e
-    or a                 ; 新增。ld 不更新 Z，or a 保持 A 的值，同时检测 A 是否为 0
-    jp nz, .validRight   ; E 非零，空格左边才有数字
-    jp .invalid                  ; E=0，减一会跨行或下溢
+    or a
+    jp nz, .validRight
+    jp .invalid
 .validRight:
     ld a, c
     dec a
     ld b, a
     jp .valid
 
-.moveLeft:
+.moveLeft: ; Source = P + 1 if P mod N != N - 1.
     ld a, e
-    inc a                ; 试着走到右边一列，仅修改 A
-    cp d                 ; 改为和边长 D 比较。4 列的合法列号只有 0 到 3
-    jr c, .validLeft     ; E+1 < D 时有借位。这里 c 指 Carry 标志
-    jp .invalid                  ; E+1 已到边长，右边没有方块
+    inc a
+    cp d
+    jr c, .validLeft
+    jp .invalid
 .validLeft:
-    ld a, c              ; 这里 c 指寄存器 C，保存旧空格下标
+    ld a, c
     inc a
     ld b, a
     jp .valid
 
-    ; [ChatGPT 修改 2/3] 上下相邻的格子相差一整行，即 D 个元素。
-    ; 原循环每轮都重新读取 C，减法结果没有保留，可能一直重复。
-    ; 直接检查下标范围即可，无需计算行号。
-.moveUp:
-    ld a,[cellCount]        ; 总格数 N*N，例如 16
-    sub d                ; 减去一行，得到最后一行起点，例如 12
-    cp c                 ; 比较 12 与空格下标。若 12 <= C，则空格在最后一行
-    jp c, .invalid                ; 12 < C，无下方数字
-    jp z, .invalid                ; 12 = C，同样不能向上移
+.moveUp: ; Source = P + N if P < N*N - N.
+    ld a,[cellCount]
+    sub d
+    cp c
+    jp c, .invalid
+    jp z, .invalid
 .validUp:
     ld a, c
-    add a, d             ; 取空格下一行的同一列
-    ld b,a               ; 新增。四个方向必须统一用 B 传递来源下标
+    add a, d
+    ld b,a
     jr .valid
 
-.moveDown:
+.moveDown: ; Source = P - N if P >= N.
     ld a,c
-    cp d                 ; 第一行下标为 0 到 D-1
-    jr c, .invalid                ; C < D 时，上面没有数字可移下来
+    cp d
+    jr c, .invalid
 .validDown:
     ld a, c
-    sub a, d             ; 取空格上一行的同一列
-    ld b,a               ; 新增。保留 C，后面还要重画旧空格
+    sub a, d
+    ld b,a
     jr .valid
-    ; [ChatGPT 修改 1、2 结束]
-.valid:
+.valid: ; Set carry.
     xor a
     cp 1
     ret
-.invalid:
+.invalid: ; Clear carry.
     and a
     ret
 
-SwapTile: ; do swapping between number and 0 tiles on puzzle in WRAM
-    ; [原框架，ChatGPT 补注释] B、C 都是下标，每格只占一个字节。
+SwapTile: ; Move puzzle[B] into empty cell C. Preserves BC for animation.
     ld hl,puzzle
     ld d,0
     ld e,b
     add hl,de            ; HL = puzzle + B
-    push hl              ; 暂存来源地址，空出 HL 计算0地址
+    push hl
     ld hl,puzzle
     ld e,c
     add hl,de            ; HL = puzzle + C
-    pop de               ; 取回来源地址到 DE。现在两个地址都准备好了
-    ; [ChatGPT 修改 3/3] 完成交换。RGBDS 的 ld 左边是目的地。
-    ld a, [de]           ; 保留你的读取。A = 来源数字，例如 15
-    ld [hl],a            ; 把 15 写进旧空格。原来的 ld a,[hl] 会用 0 覆盖 A
-    xor a                ; A = 0，因为数字移走了，来源现在应当为空
-    ld [de],a            ; 原来源格清零。此时棋盘中又只剩一个 0
-    ld a,b               ; B=14 是新空格的下标，与刚才搬动的数字 15 不同
-    ld [emptyIndex],a      ; 下一次按键从新位置开始判断
-    ; [ChatGPT 修改结束] B、C 仍保存两个下标，原框架随后负责刷新这两格。
-    ; 已提供：同一个 VBlank 刷新两格，无需动 shadowOAM
+    pop de ; DE = source address, HL = destination address.
+    ld a, [de]
+    ld [hl],a
+    xor a
+    ld [de],a
+    ld a,b
+    ld [emptyIndex],a ; The source is now empty.
     ret
 
 IncMoves:
@@ -743,7 +728,7 @@ IncMoves:
   jr z,.overflow
   ld [moveCount],a
   ret
-.overflow:  
+.overflow:
   ld a,1
   ld [moveOverflow],a
   ret
@@ -788,9 +773,7 @@ ClearSolved:
     jr nz,.clearText
     ret
 
-; Call during VBlank. DrawPuzzleCell reads puzzleBase and puzzle.
-; [boardSize] is the number of pieces per row and column (2 to 4).
-DrawPuzzle:
+DrawPuzzle: ; Wait for VBlank and draw the full board.
     ld hl,puzzle
     ld e,l
     ld d,h
@@ -801,7 +784,8 @@ DrawPuzzle:
     add hl,bc
     ld a,[boardSize]
     ld c,a
-    ld b,a
+    ld b,a ; B = rows left, C = cells left in this row.
+    ; HL = tile map address, DE = puzzle data address.
     call WaitVBlank
 .line:
     push hl             ; Save the start of this puzzle row
@@ -810,11 +794,11 @@ DrawPuzzle:
     ld a,[de]
     inc de
     push de
-    call DrawCellAtHL
+    call DrawCellAtHL ; A = puzzle value, HL = top-left tile address.
     pop de
     pop hl
     inc hl
-    inc hl
+    inc hl ; Advance two tile columns.
     dec c
     jr nz,.cell
     pop hl              ; Restore the row start before advancing
@@ -823,51 +807,52 @@ DrawPuzzle:
     ld a,[boardSize]
     ld c,a
     push de
-    ld de,64            ; Two tilemap rows of 32 tiles each
+    ld de,64 ; Each puzzle row spans two 32-tile rows.
     add hl,de
     pop de
     jr .line
 
-; A = 格子下标。按第三关当前背景布局画一个 16x16 数字块。
-; 只在 VBlank 内调用，使用 AF、BC、DE、HL。
-DrawPuzzleCell: ;modify TILEMAPS1 in VRAM
-    ld hl,puzzle ;now the puzzle map is already moved, but not printed
+DrawPuzzleCell: ; In: B = cell index. Call during VBlank. Overwrites BC.
+    ld hl,puzzle
     ld d,0
     ld e,b
     add hl,de
     ld a,[hl]
-    ld b,a              ; 左上角 Tile ID in B
+    ld b,a ; B = puzzle value.
     ld a,[boardSize]
-    ld c,a ; c = boardSize
+    ld c,a ; C = board width.
     ld a,[puzzleBase]
     ld l, a
     ld h,HIGH(TILEMAP1) ; HL = TILEMAP1 + puzzleBase
-    ld a,e ; e = index of moved 0(b), number(c)
+    ld a,e ; A = original cell index.
     ld de,64
-.row:
+    ; Address = TILEMAP1 + puzzleBase + 64 * row + 2 * column.
+.row: ; Add 64 per complete row.
     cp c
     jr c,.col
     sub c
     add hl,de
     jr .row
-.col:
+.col: ; A = column index.
     add a,a
     ld e,a
     add hl,de
     ld a,b
-    call DrawCellAtHL
+    call DrawCellAtHL ; A = puzzle value, HL = target address.
     ret
 
-DrawCellAtHL:
+DrawCellAtHL: ; In: A = puzzle value, HL = top-left tile address. Preserves BC.
+    ; First tile ID = PUZZLE_TOP + 4 * puzzle value.
     add a,a
     add a,a
     add a,PUZZLE_TOP
 
-    
+
+    ; Tile offsets: 0, 1 on top and 2, 3 below.
     ld [hl+],a
     inc a
     ld [hl],a
-    ld de,31
+    ld de,31 ; Top-right to bottom-left: 32 - 1.
     add hl,de
     inc a
     ld [hl+],a
@@ -877,15 +862,16 @@ DrawCellAtHL:
 
 ; --- Sprite animation and OAM ---
 
-AnimateTileSlide:;
+AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direction.
     call WaitVBlank
     push bc
-    call DrawPuzzleCell
+    call DrawPuzzleCell ; Redraw the emptied source cell.
     pop bc
-    push bc
+    push bc ; Save both indices for the final redraw.
 
+    ; First sprite tile ID = SLIDE_TOP + 4 * puzzle[C].
     ld a, c
-    ld hl,puzzle ;now the puzzle map is already moved, but not printed
+    ld hl,puzzle
     ld d,0
     ld e,a
     add hl,de
@@ -893,7 +879,7 @@ AnimateTileSlide:;
     add a,a
     add a,a
     add a,SLIDE_TOP
-    ld hl,shadowOAM + 2
+    ld hl,STARTOF(OAM) + 2 ; First sprite tile ID at OAM offset 2.
 REPT 4
     ld [hl],a
     inc a
@@ -903,11 +889,12 @@ REPT 4
     inc hl
 ENDR
     ld a, [boardSize]
-    ld c, a ; c = boardSize
+    ld c, a ; C = board width N.
     ld a, [originY]
     ld d, a
     ld a, b
-.row:
+    ; X = originX + 16 * (B mod N), Y = originY + 16 * floor(B / N).
+.row: ; D accumulates the Y coordinate.
     cp c
     jr c,.col
     push af
@@ -915,18 +902,19 @@ ENDR
     add 16
     ld d, a
     pop af
-    sub c ;c = index of col of new 0(originally is number),16*C + 64 = X. D = Y
+    sub c
     jr .row
-.col:
+.col: ; A = source column.
     add a, a
     add a, a
     add a, a
     add a, a
     ld c, a
     ld a, [originX]
-    add a, c ; C = X, D = Y
-    ld c, a
-    ld hl, shadowOAM
+    add a, c
+    ld c, a ; C = X, D = Y.
+    ; Sprite offsets: (0,0), (8,0), (0,8), (8,8).
+    ld hl,STARTOF(OAM) ; OAM entry order: Y, X, tile ID, attributes.
     ld a, d
     ld [hl+], a
     ld a, c
@@ -957,9 +945,7 @@ ENDR
     add a, 8
     ld [hl+], a
     inc hl
-    ; 同一帧把起点换成空格并显示精灵，避免数字消失一帧。
-    call DrawPuzzleCell
-    call CopyShadowOAMtoOAM
+    call DrawPuzzleCell ; B still holds the source index.
     ld a,[current]
     bit 4,a
     jp nz,.moveRight
@@ -969,9 +955,9 @@ ENDR
     jp nz,.moveUp
     bit 7,a
     jp nz,.moveDown
-.finish:
+.finish: ; Hide all four sprites by clearing their OAM Y coordinates.
     xor a
-    ld hl,shadowOAM
+    ld hl,STARTOF(OAM)
 REPT 4
     ld [hl],a
     inc hl
@@ -979,15 +965,13 @@ REPT 4
     inc hl
     inc hl
 ENDR
-    call CopyShadowOAMtoOAM
-    
-    pop bc
+    pop bc ; Restore the original indices.
     ld b,c
-    
-    jp DrawPuzzleCell
-    
+
+    jp DrawPuzzleCell ; Draw the destination and return to Animove.
+
     ret
-.moveRight:  ; restructured the movements, gathers repeated work.
+.moveRight:
     ld d, 2
     ld e, 1
     jr .startMove
@@ -1002,15 +986,16 @@ ENDR
 .moveDown:
     ld d, 2
     ld e, 0
-.startMove: ; all moves, C = times of D moves
-    ld c,8
-.moveLoop: ; D = +-2( pixel distance of each move), E refers X or Y
-    ld hl,shadowOAM
+.startMove:
+    ld c,8 ; 8 steps x 2 pixels = 16 pixels.
+.moveLoop: ; C = steps left, D = signed pixel step, E = axis.
+    call WaitNextVBlank ; One OAM update per frame.
+    ld hl,STARTOF(OAM)
     ld a,e
     or a
-    jr z,.update ; E = 0, modify Y
-    inc hl          ; E = 1，modify X
-.update:
+    jr z,.update ; E = 0 selects Y.
+    inc hl ; E = 1 selects X.
+.update: ; Update the same coordinate in all four OAM entries.
 REPT 4
     ld a,[hl]
     add a,d
@@ -1019,37 +1004,12 @@ REPT 4
     inc hl
     inc hl
 ENDR
-    push de
-    call WaitVBlank
-    call CopyShadowOAMtoOAM
-    pop de
     dec c
     jr nz,.moveLoop
     jp .finish
 
-CopyShadowOAMtoOAM:
-  ld hl, shadowOAM
-  ld de, STARTOF(OAM)
-  ld b, 4
-.loop:
-  ld a,[hl+]
-  ld [de],a
-  inc e
-  ld a,[hl+]
-  ld [de],a
-  inc e
-  ld a,[hl+]
-  ld [de],a
-  inc e
-  ld a,[hl+]
-  ld [de],a
-  inc e
-  dec b
-  jr nz, .loop
-  ret
-
 ResetOAM:
-; input: HL: location of OAM or Shadow OAM
+; Clear 40 hardware sprites starting at HL. OAM
     ld b, 40 * 4
     ld a, 0
 .loop:
@@ -1117,6 +1077,12 @@ SwitchBackground:
     ret
 
 ; --- Display timing and input ---
+
+WaitNextVBlank: ; Wait for a fresh VBlank before the next OAM update.
+    ld a,[rLY]
+    cp 144
+    jr nc,WaitNextVBlank ; Leave the current VBlank first.
+    jp WaitVBlank ; Wait for LY = 144.
 
 WaitVBlank:
     ld a, [rLY]
@@ -1317,5 +1283,4 @@ SECTION "Variables", WRAM0
     shuffleStepsLeft: DS 1
     
 
-SECTION "shadowOAM",WRAM0
-shadowOAM: DS 160
+; Sprite updates use hardware memory directly. OAM
