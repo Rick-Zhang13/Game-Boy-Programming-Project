@@ -747,16 +747,16 @@ ClearPuzzleArea:
     call ClearSolved
     ; Clear the largest board area, including all smaller boards.
     ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
-    ld de,32-8
+    ld de,32-9
     ld a,0
-    ld b,8
-    ld c,8
+    ld b,9
+    ld c,9
 .clearTiles:
     ld [hl+],a
     dec b
     jr nz,.clearTiles
     add hl,de
-    ld b,8
+    ld b,9
     dec c
     jr nz,.clearTiles
     ret
@@ -772,7 +772,36 @@ ClearSolved:
     jr nz,.clearText
     ret
 
+DrawBoardEdges: ; Cells share their top and left strokes. Finish the right and bottom.
+    ld a,[puzzleBase]
+    ld l,a
+    ld h,HIGH(TILEMAP1)
+    ld a,[boardSize]
+    ld b,a
+    ld c,a
+    add a,a
+    add a,l
+    ld l,a
+    ld de,32
+.right:
+    ld [hl],EDGE_TILE
+    add hl,de
+    ld [hl],EDGE_TILE + 1
+    add hl,de
+    dec b
+    jr nz,.right
+    ld [hl],EDGE_TILE + 4
+.bottom:
+    dec hl
+    ld [hl],EDGE_TILE + 3
+    dec hl
+    ld [hl],EDGE_TILE + 2
+    dec c
+    jr nz,.bottom
+    ret
+
 DrawPuzzle: ; Wait for VBlank and draw the full board.
+    call DrawBoardEdges
     ld hl,puzzle
     ld e,l
     ld d,h
@@ -868,7 +897,7 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
     pop bc
     push bc ; Save both indices for the final redraw.
 
-    ; First sprite tile ID = SLIDE_TOP + 4 * puzzle[C].
+    ; First sprite tile ID = PUZZLE_TOP。
     ld a, c
     ld hl,puzzle
     ld d,0
@@ -877,7 +906,7 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
     ld a,[hl]
     add a,a
     add a,a
-    add a,SLIDE_TOP
+    add a,PUZZLE_TOP
     ld hl,STARTOF(OAM) + 2 ; First sprite tile ID at OAM offset 2.
 REPT 4
     ld [hl],a
@@ -1055,19 +1084,8 @@ CopyTilesToVRAM:
     ld a, b
     or c
     jr nz, .copy
-    ; 紧接背景图块，生成一套滑动精灵专用的拼图图块。
     ld de, PuzzleTiles
     ld bc, TilesEnd - PuzzleTiles
-.slide:
-    ld a, $FF
-    ld [hl+], a     ; 低位全为 1，避免透明像素 00
-    ld a, [de]
-    inc de
-    ld [hl+], a     ; 高位取原图，得到白色 01 或黑色 11
-    dec bc
-    ld a, b
-    or c
-    jr nz, .slide
     ret
 
 
@@ -1158,91 +1176,100 @@ Tiles:
 
 PuzzleTiles:
     ; 0
-    DB $FF,$80,$80,$80,$80,$80,$80,$80
-    DB $FF,$01,$01,$01,$01,$01,$01,$01
-    DB $80,$80,$80,$80,$80,$80,$80,$FF
-    DB $01,$01,$01,$01,$01,$01,$01,$FF
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
     ; 1
-    DB $FF,$80,$80,$80,$87,$81,$81,$81
-    DB $FF,$01,$01,$01,$81,$81,$81,$81
-    DB $81,$81,$87,$80,$80,$80,$80,$FF
-    DB $81,$81,$C1,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$F8,$FE,$FE,$FE
+    DB $FC,$FE,$FE,$FE,$7E,$7E,$7E,$7E
+    DB $FE,$FE,$F8,$FF,$FF,$FF,$7F,$00
+    DB $7E,$7E,$3E,$FE,$FE,$FE,$FC,$00
     ; 2
-    DB $FF,$80,$80,$80,$87,$80,$80,$81
-    DB $FF,$01,$01,$01,$81,$C1,$C1,$81
-    DB $83,$86,$87,$80,$80,$80,$80,$FF
-    DB $01,$01,$C1,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$F8,$FF,$FF,$FE
+    DB $FC,$FE,$FE,$FE,$7E,$3E,$3E,$7E
+    DB $FC,$F9,$F8,$FF,$FF,$FF,$7F,$00
+    DB $FE,$FE,$3E,$FE,$FE,$FE,$FC,$00
     ; 3
-    DB $FF,$80,$80,$80,$87,$80,$80,$83
-    DB $FF,$01,$01,$01,$81,$C1,$C1,$81
-    DB $80,$80,$87,$80,$80,$80,$80,$FF
-    DB $C1,$C1,$81,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$F8,$FF,$FF,$FC
+    DB $FC,$FE,$FE,$FE,$7E,$3E,$3E,$7E
+    DB $FF,$FF,$F8,$FF,$FF,$FF,$7F,$00
+    DB $3E,$3E,$7E,$FE,$FE,$FE,$FC,$00
     ; 4
-    DB $FF,$80,$80,$80,$81,$83,$86,$84
-    DB $FF,$01,$01,$01,$81,$81,$81,$81
-    DB $8F,$80,$80,$80,$80,$80,$80,$FF
-    DB $E1,$81,$81,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$FE,$FC,$F9,$FB
+    DB $FC,$FE,$FE,$FE,$7E,$7E,$7E,$7E
+    DB $F0,$FF,$FF,$FF,$FF,$FF,$7F,$00
+    DB $1E,$7E,$7E,$FE,$FE,$FE,$FC,$00
     ; 5
-    DB $FF,$80,$80,$80,$87,$86,$87,$80
-    DB $FF,$01,$01,$01,$C1,$01,$81,$C1
-    DB $80,$80,$87,$80,$80,$80,$80,$FF
-    DB $C1,$C1,$81,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$F8,$F9,$F8,$FF
+    DB $FC,$FE,$FE,$FE,$3E,$FE,$7E,$3E
+    DB $FF,$FF,$F8,$FF,$FF,$FF,$7F,$00
+    DB $3E,$3E,$7E,$FE,$FE,$FE,$FC,$00
     ; 6
-    DB $FF,$80,$80,$80,$83,$86,$87,$86
-    DB $FF,$01,$01,$01,$C1,$01,$81,$C1
-    DB $86,$86,$83,$80,$80,$80,$80,$FF
-    DB $41,$C1,$81,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$FC,$F9,$F8,$F9
+    DB $FC,$FE,$FE,$FE,$3E,$FE,$7E,$3E
+    DB $F9,$F9,$FC,$FF,$FF,$FF,$7F,$00
+    DB $BE,$3E,$7E,$FE,$FE,$FE,$FC,$00
     ; 7
-    DB $FF,$80,$80,$80,$87,$80,$80,$81
-    DB $FF,$01,$01,$01,$C1,$C1,$81,$81
-    DB $81,$83,$83,$80,$80,$80,$80,$FF
-    DB $81,$01,$01,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$F8,$FF,$FF,$FE
+    DB $FC,$FE,$FE,$FE,$3E,$3E,$7E,$7E
+    DB $FE,$FC,$FC,$FF,$FF,$FF,$7F,$00
+    DB $7E,$FE,$FE,$FE,$FE,$FE,$FC,$00
     ; 8
-    DB $FF,$80,$80,$80,$83,$86,$86,$83
-    DB $FF,$01,$01,$01,$81,$C1,$C1,$81
-    DB $86,$86,$87,$80,$80,$80,$80,$FF
-    DB $C1,$C1,$C1,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$FC,$F9,$F9,$FC
+    DB $FC,$FE,$FE,$FE,$7E,$3E,$3E,$7E
+    DB $F9,$F9,$F8,$FF,$FF,$FF,$7F,$00
+    DB $3E,$3E,$3E,$FE,$FE,$FE,$FC,$00
     ; 9
-    DB $FF,$80,$80,$80,$83,$86,$84,$86
-    DB $FF,$01,$01,$01,$81,$C1,$C1,$C1
-    DB $87,$80,$87,$80,$80,$80,$80,$FF
-    DB $C1,$C1,$81,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$FC,$F9,$FB,$F9
+    DB $FC,$FE,$FE,$FE,$7E,$3E,$3E,$3E
+    DB $F8,$FF,$F8,$FF,$FF,$FF,$7F,$00
+    DB $3E,$3E,$7E,$FE,$FE,$FE,$FC,$00
     ; 10
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$39,$6D,$45,$45
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $45,$6D,$39,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$C3,$F3,$F3,$F3
+    DB $FC,$FE,$FE,$FE,$8E,$26,$76,$76
+    DB $F3,$F3,$C1,$FF,$FF,$FF,$7F,$00
+    DB $76,$26,$8E,$FE,$FE,$FE,$FC,$00
     ; 11
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$79,$19,$19,$19
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $19,$19,$7D,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$C3,$F3,$F3,$F3
+    DB $FC,$FE,$FE,$FE,$0E,$CE,$CE,$CE
+    DB $F3,$F3,$C1,$FF,$FF,$FF,$7F,$00
+    DB $CE,$CE,$06,$FE,$FE,$FE,$FC,$00
     ; 12
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$79,$0D,$0D,$19
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $31,$61,$7D,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$C3,$F3,$F3,$F3
+    DB $FC,$FE,$FE,$FE,$0E,$E6,$E6,$CE
+    DB $F3,$F3,$C1,$FF,$FF,$FF,$7F,$00
+    DB $9E,$3E,$06,$FE,$FE,$FE,$FC,$00
     ; 13
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$79,$0D,$0D,$39
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $0D,$0D,$79,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$C3,$F3,$F3,$F3
+    DB $FC,$FE,$FE,$FE,$0E,$E6,$E6,$8E
+    DB $F3,$F3,$C1,$FF,$FF,$FF,$7F,$00
+    DB $E6,$E6,$0E,$FE,$FE,$FE,$FC,$00
     ; 14
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$19,$39,$69,$49
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $FF,$09,$09,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$87,$E7,$E7,$E7
+    DB $FC,$FE,$FE,$FE,$CE,$8E,$2E,$6E
+    DB $E6,$E7,$83,$FF,$FF,$FF,$7F,$00
+    DB $02,$EE,$EE,$FE,$FE,$FE,$FC,$00
     ; 15
-    DB $FF,$80,$80,$80,$BC,$8C,$8C,$8C
-    DB $FF,$01,$01,$01,$7D,$61,$79,$0D
-    DB $8C,$8C,$BE,$80,$80,$80,$80,$FF
-    DB $0D,$0D,$79,$01,$01,$01,$01,$FF
+    DB $7F,$FF,$FF,$FF,$C3,$F3,$F3,$F3
+    DB $FC,$FE,$FE,$FE,$06,$3E,$0E,$E6
+    DB $F3,$F3,$C1,$FF,$FF,$FF,$7F,$00
+    DB $E6,$E6,$0E,$FE,$FE,$FE,$FC,$00
 
+
+
+BoardEdges:
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
+    DB $00,$00,$00,$00,$00,$00,$00,$00
 
 TilesEnd:
 
 DEF PUZZLE_TOP EQU 38
-DEF SLIDE_TOP EQU (TilesEnd - Tiles) / 8
+DEF EDGE_TILE EQU (BoardEdges - Tiles) / 8
+
 
 SECTION "Titles",ROM0
     title1: DB "SLIDING"
@@ -1277,6 +1304,4 @@ SECTION "Variables", WRAM0
     emptyIndex: DS 1
     randState: DS 1
     shuffleStepsLeft: DS 1
-    
 
-; Sprite updates use hardware memory directly. OAM
