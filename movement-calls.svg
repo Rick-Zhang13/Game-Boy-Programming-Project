@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#516d84"/></marker><marker id="j" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#bd5424"/></marker></defs><rect width="1200" height="670" fill="white"/><g fill="none" stroke-width="2"><path d="M822 359V438" stroke="#bd5424" stroke-dasharray="6 4" marker-end="url(#j)"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="670" viewBox="0 0 1200 670"><defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#516d84"/></marker><marker id="j" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#bd5424"/></marker></defs><rect width="1200" height="670" fill="white"/><g fill="none" stroke-width="2">
 <path d="M190 166V188H231V316" stroke="#516d84" marker-end="url(#a)"/>
 <path d="M420 77V98H330V123" stroke="#516d84"  marker-end="url(#a)"/>
 <path d="M500 77V98H590V123" stroke="#516d84"  marker-end="url(#a)"/>
@@ -18,7 +18,7 @@
 <path d="M1080 256V316" stroke="#516d84"  marker-end="url(#a)"/>
 <path d="M1035 359V411H872V438" stroke="#516d84"  marker-end="url(#a)"/>
 <path d="M1120 359V570H651" stroke="#516d84"  marker-end="url(#a)"/>
-<path d="M685 338H726" stroke="#516d84"  marker-end="url(#a)"/>
+
 <path d="M330 166V192H410V213" stroke="#bd5424" stroke-dasharray="6 4" marker-end="url(#j)"/>
 <path d="M606 359V438" stroke="#bd5424" stroke-dasharray="6 4" marker-end="url(#j)"/></g><rect x="365" y="35" width="190" height="42" rx="8" fill="#edf2f7" stroke="#bccbd7"/>
 <rect x="235" y="124" width="190" height="42" rx="8" fill="#10566a" stroke="#10566a"/>
@@ -37,7 +37,7 @@
 <rect x="727" y="439" width="190" height="42" rx="8" fill="#edf2f7" stroke="#bccbd7"/>
 <rect x="985" y="317" width="190" height="42" rx="8" fill="#10566a" stroke="#10566a"/>
 <rect x="985" y="214" width="190" height="42" rx="8" fill="#edf2f7" stroke="#bccbd7"/>
-<rect x="727" y="317" width="190" height="42" rx="8" fill="#edf2f7" stroke="#bccbd7"/><g font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle"><text x="460" y="62" font-size="16" fill="#203952">PlayingLoop</text>
+<g font-family="Segoe UI, Arial, sans-serif" font-weight="600" text-anchor="middle"><text x="460" y="62" font-size="16" fill="#203952">PlayingLoop</text>
 <text x="330" y="151" font-size="16" fill="white">HandleMoveInput</text>
 <text x="590" y="151" font-size="16" fill="white">UndoMove</text>
 <text x="837" y="151" font-size="16" fill="#203952">DecMoves</text>
@@ -54,12 +54,12 @@
 <text x="822" y="466" font-size="16" fill="#203952">WaitVBlank</text>
 <text x="1080" y="344" font-size="16" fill="white">DrawPuzzle</text>
 <text x="1080" y="241" font-size="16" fill="#203952">ResetLevel1–4</text>
-<text x="822" y="344" font-size="16" fill="#203952">WaitNextVBlank</text>
+
 <text x="651" y="99" font-size="14" fill="#203952">A pressed</text>
 <text x="815" y="131" font-size="12" fill="#203952"></text>
 <text x="650" y="384" font-size="12" fill="#203952"></text>
 <text x="1061" y="555" font-size="14" fill="#203952">once per cell</text>
-<text x="718" y="384" font-size="14" fill="#203952">setup</text>
-<text x="711" y="324" font-size="14" fill="#203952">×8</text>
+<text x="718" y="384" font-size="14" fill="#203952">setup + 8 frames</text>
+
 <text x="112" y="105" font-size="14" fill="#203952">LEVEL 4</text>
 <text x="1080" y="195" font-size="14" fill="#203952">LEVEL RESET</text><text x="600" y="642" font-size="17" fill="#39536a">Teal = module routine　 · 　Gray = external routine　 · 　Solid = CALL　 · 　Dashed orange = JP (tail jump)</text></g></svg>

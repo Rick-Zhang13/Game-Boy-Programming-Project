@@ -6,6 +6,21 @@
 
 *Figure 1. ResetLevel1–4 groups four callers. Each slide redraws the source twice (CALL) and the destination once (JP).*
 
+### 1.1 Function summary
+
+| Function | Purpose | Key inputs | Result |
+|---|---|---|---|
+| `HandleMoveInput` | Detect a directional key press. | `current`, bits 4–7 | Jumps to `Animove` if a direction is present. |
+| `Animove` | Coordinate a player move or reverse slide. | Direction in `current` | On success, saves the inverse direction, animates the slide and calls `IncMoves`. |
+| `TryApplyMove` | Validate a move before changing the board. | Direction in `current` | Sets carry and swaps the cells on success. Otherwise clears carry and leaves the board unchanged. |
+| `CheckMove` | Check the board boundaries. | `current`, `emptyIndex`, `boardSize`, `cellCount` | Sets carry for a valid move and returns B = source index, C = empty index. |
+| `SwapTile` | Move the numbered tile into the empty cell. | B = source index, C = empty index | Updates `puzzle` and sets `emptyIndex` to B. Preserves BC. |
+| `DrawPuzzle` | Draw the full board during VBlank. | `puzzle`, `boardSize`, `puzzleBase` | Writes four background tile IDs per cell. |
+| `DrawPuzzleCell` | Locate and redraw one cell during VBlank. | B = cell index | Updates the cell’s 2 × 2 background block. Overwrites BC. |
+| `DrawCellAtHL` | Write a 2 × 2 block to VRAM. | A = puzzle value, HL = top-left tile map address | Writes four tile IDs and preserves BC. |
+| `AnimateTileSlide` | Move four sprites by 2 pixels per frame for eight frames. | B = source index, C = destination index, `current` = direction | Hides the sprites and redraws the destination on the background. |
+| `UndoMove` | Reverse the last valid move if available. | `canUndo`, `undoDirection` | Restores the previous board, clears `canUndo` and calls `DecMoves`. |
+
 ## 2. Movement validation
 
 `HandleMoveInput` masks the upper four bits of `current`. With no direction pressed, it returns immediately. Otherwise, `CheckMove` interprets the direction as the motion of the numbered tile. For example, pressing Right moves the tile immediately to the left of the empty cell into that cell.
@@ -34,7 +49,7 @@ Each level reset calls `DrawPuzzle`. It waits for VBlank and traverses the board
 During a slide, four 8 × 8 sprites form one 16 × 16 moving piece. The background holds the stationary pieces. During VBlank, the CPU writes the four hardware OAM entries directly. No DMA or WRAM sprite buffer is needed.
 
 1. **Setup.** After the swap, B identifies the newly empty source and C holds the destination index. The routine redraws the source, reads the moved number from the destination and positions the sprites at the source. It redraws the same source again after writing the sprite coordinates. The saved BC pair preserves the original indices.
-2. **Motion.** One loop updates all four sprites. D holds the signed displacement and E selects the coordinate. Right and Left change X by +2 and −2 pixels. Down and Up change Y by +2 and −2 pixels. Eight updates move the piece exactly 16 pixels. `WaitNextVBlank` skips any remaining VBlank lines and jumps to `WaitVBlank` to wait for LY = 144. The CPU then adjusts only the selected coordinate in each OAM entry. The loop never calls `readKeys`, so gameplay input is suspended during motion.
+2. **Motion.** One loop updates all four sprites. D holds the signed displacement and E selects the coordinate. Right and Left change X by +2 and −2 pixels. Down and Up change Y by +2 and −2 pixels. Eight updates move the piece exactly 16 pixels. `.moveLoop` waits until LY < 144, then calls `WaitVBlank` for the next LY = 144. Each frame advances the piece by 2 pixels. The CPU then adjusts only the selected coordinate in each OAM entry. The loop never calls `readKeys`, so gameplay input is suspended during motion.
 3. **Completion.** The routine sets all four OAM Y coordinates to zero, restores the destination index into B and jumps to `DrawPuzzleCell`. The destination background now displays the moved number.
 
 ## 5. Single-step undo
@@ -89,7 +104,7 @@ Full VBlank margin = 1,140 − 995 = **145 cycles**. Setup takes 23 cycles befor
 | Each of steps 1–7 | Axis selection 8–9 + four coordinate updates (4 × 11) + loop control 4 | 57 | 5.00% |
 | Step 8 and cleanup | Coordinate update ≤53 + loop exit 3 + jump 4 + hide sprites 44 + restore and jump 8 + destination redraw ≤97 | 209 | 18.33% |
 
-Each source row adds 9 + 18 + 9 cycles for two redraws and sprite positioning. Direction selection and loop setup take up to 31 more cycles before the first step waits. A horizontal step costs 57 cycles and a vertical step costs 56. These intervals start after synchronization and exclude polling.
+Each source row adds 9 + 18 + 9 cycles for two redraws and sprite positioning. Direction selection and loop setup take up to 31 more cycles before the first step waits. A horizontal step costs 57 cycles and a vertical step costs 56. Costs are per step, excluding polling. Each of the eight steps uses a separate VBlank.
 
 ### 6.3 CPU work outside VBlank
 

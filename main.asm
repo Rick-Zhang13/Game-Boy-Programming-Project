@@ -989,7 +989,10 @@ ENDR
 .startMove:
     ld c,8 ; 8 steps x 2 pixels = 16 pixels.
 .moveLoop: ; C = steps left, D = signed pixel step, E = axis.
-    call WaitVBlank ; Multiple steps can share scanline 144.
+    ld a,[rLY]
+    cp 144
+    jr nc,.moveLoop ; Wait for the current VBlank to end.
+    call WaitVBlank ; Advance once per frame.
     ld hl,STARTOF(OAM)
     ld a,e
     or a
