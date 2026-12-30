@@ -496,30 +496,32 @@ GenerateRandomLevel4:
     ld a,15
     ld [emptyIndex],a
 
-    ; 3) Mix DIV with the move count and use a nonzero fallback seed.
-    ld a,[rDIV]
-    ld b,a
-    ld a,[moveCount]
-    xor b
-    or a
-    jr nz,.seed_ok
-    ld a,$5A
-.seed_ok
-    ld [randState],a
-
-    ; 4) Shuffle the board with 200 random moves.
-    ld a,200
+    ; 3) Make exactly 300 random-direction attempts. An illegal attempt is
+    ;    skipped, but still consumes one counter tick (no retry).
+    ;    300 = $012C is stored in a 16-bit counter: low byte $2C, high byte 1.
+    ld a,300 & $FF
     ld [shuffleStepsLeft],a
+    ld a,300 >> 8
+    ld [shuffleStepsLeftHi],a
 .shuffle
     call MakeRandomMove
+    ; Decrement the 16-bit attempt counter (high:low).
     ld a,[shuffleStepsLeft]
-    dec a
+    sub 1
     ld [shuffleStepsLeft],a
+    ld a,[shuffleStepsLeftHi]
+    sbc 0
+    ld [shuffleStepsLeftHi],a
+    ; Continue while either byte of the counter is nonzero.
+    or a
+    jr nz,.shuffle
+    ld a,[shuffleStepsLeft]
+    or a
     jr nz,.shuffle
 
-    ; 5) Move the blank to the bottom-right corner.
-    ;    Each button indicates the direction the numbered tile moves.
-    ;    Press Left to move the blank right and Up to move it down.
+    ; 4) Force the blank to the bottom-right corner.
+    ;    The direction bits describe tile movement: to move the blank right,
+    ;    move a tile left; to move the blank down, move a tile up.
     ld a,5
     ld [shuffleStepsLeft],a
 .force_right
@@ -542,8 +544,9 @@ GenerateRandomLevel4:
     ld [shuffleStepsLeft],a
     jr nz,.force_down
 
-    ; 6) If the board is solved, cycle the corner tiles with four moves.
-    ;    Right, Down, Left, Up leaves the board unsolved with the blank at index 15.
+    ; 5) The blank is now at index 15. If the board is solved, apply the fixed
+    ;    legal four-move cycle Right, Down, Left, Up to break the solved state.
+    ;    The blank returns to index 15 after the four moves.
     call CheckSolved
     jr nz,.done
     ld a,%00010000          ; Right
@@ -564,7 +567,8 @@ GenerateRandomLevel4:
     call CopyLevel
     ret
 
-; Pick a legal move with CheckMove and apply it with SwapTile.
+; Make one random-direction attempt. If the direction is illegal, return
+; without changing the board; the caller decides how many attempts to make.
 MakeRandomMove:
 .pick
     call NextRandomDirection          ; A = 0 (Up), 1 (Down), 2 (Left) or 3 (Right)
@@ -587,20 +591,29 @@ MakeRandomMove:
 .go
     ld [current],a
     call CheckMove                ; Carry set on success, B = source index, C = old blank index
-    jr nc,.pick                 ; Retry with another direction if the move is invalid.
+    jr nc,.done_once            ; Illegal: leave the board unchanged.
     call SwapTile               ; Swap tiles and update emptyIndex.
+.done_once
     ret
 
-; Use an 8-bit LFSR with period 255 to return a direction from 0 to 3.
+; Return a random direction in A (0=up, 1=down, 2=left, 3=right).
+; RandomByte mixes B, L and [HL] with rDIV. Here B=emptyIndex and
+; HL=&shuffleStepsLeft; L is the low address byte and [HL] is the
+; remaining attempt count.
 NextRandomDirection:
-    ld a,[randState]
-    sla a
-    jr nc,.no_xor
-    xor $71
-.no_xor
-    ld [randState],a
-    swap a
+    ld a,[emptyIndex]
+    ld b,a
+    ld hl,shuffleStepsLeft
+    call RandomByte
     and 3
+    ret
+
+; Return a random byte in A: rDIV XOR B XOR L XOR [HL].
+RandomByte:
+    ld a,[rDIV]
+    xor b
+    xor l
+    xor [hl]
     ret
 
 ; Player movement and move count
@@ -1338,6 +1351,5 @@ SECTION "Variables", WRAM0
     
     level4StartBoard:DS 16
     emptyIndex: DS 1
-    randState: DS 1
-    shuffleStepsLeft: DS 1
-
+    shuffleStepsLeft: DS 1      ; low byte of the 16-bit attempt counter
+    shuffleStepsLeftHi: DS 1    ; high byte of the 16-bit attempt counter
