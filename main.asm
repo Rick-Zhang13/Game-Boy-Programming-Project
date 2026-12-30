@@ -1,5 +1,53 @@
 INCLUDE "hardware.inc"
 
+; ==============================
+; Constants
+; ==============================
+
+; --- Title screen ---
+DEF TITLE1_POSITION EQU TILEMAP0 + 7 * 32 + 6
+DEF TITLE1_LENGTH EQU 7
+
+DEF TITLE2_POSITION EQU TILEMAP0 + 9 * 32 + 6
+DEF TITLE2_LENGTH EQU 6
+
+DEF PRESS_START_POSITION EQU TILEMAP0 + 13 * 32 + 4
+DEF PRESS_START_LENGTH EQU 12
+
+; --- End screen ---
+; The last two rows wrap to the blank rows at the top of the title screen.
+DEF END_SCROLL_Y EQU 16 * 8
+DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
+
+DEF ALL_CLEAR_POSITION EQU END_MAP + 4 * 32 + 2
+DEF ALL_CLEAR_LENGTH EQU 16
+
+DEF SUMMARY_MOVES_POSITION EQU END_MAP + 8 * 32 + 4
+DEF SUMMARY_MOVES_LENGTH EQU 11
+
+DEF RETURN_TITLE_POSITION EQU END_MAP + 14 * 32 + 3
+DEF RETURN_TITLE_LENGTH EQU 14
+
+; --- Game screen ---
+DEF SOLVED_POSITION EQU TILEMAP1 + 3 * 32 + 7
+DEF SOLVED_LENGTH EQU 6
+
+; --- Level positions ---
+; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
+DEF LEVEL1_X EQU 10 - 2
+DEF LEVEL1_Y EQU 9 - 2
+DEF LEVEL2_X EQU 10 - 3
+DEF LEVEL2_Y EQU 9 - 3
+DEF LEVEL3_X EQU 10 - 4
+DEF LEVEL3_Y EQU 9 - 4
+
+; --- Tiles ---
+DEF PUZZLE_TOP EQU 38
+
+; ==============================
+; Character mapping
+; ==============================
+
 CHARMAP " ",0
 CHARMAP "+",11
 CHARMAP "A",12
@@ -29,8 +77,6 @@ CHARMAP "X",35
 CHARMAP "Y",36
 CHARMAP "Z",37
 
-
-
 SECTION "Header", ROM0[$100]
     jp EntryPoint
 
@@ -44,13 +90,13 @@ EntryPoint:;background1 for the title , background2 for the game
     ld [rSCY], a
     ld [moveCount],a
     ld[moveOverflow],a
-    ld a, %11110000 ; the color palette for the title screen and black for 11, 10 and white for 00, 01
+    ld a,%11111100 ; black and white palette
     ld [rOBP0], a
 
-    call   CopyTilesToVRAM
-    ld     hl, STARTOF(OAM)
-    call   ResetOAM ; Clear hardware sprites only. OAM
-    ld hl,TILEMAP0
+    call CopyTilesToVRAM
+    ld hl, STARTOF(OAM)
+    call   ResetOAM
+    ld hl, TILEMAP0
     call ResetBackground
     call InitTitleAndEndScreens
     ld hl, TILEMAP1
@@ -130,10 +176,6 @@ PlayingLoop:
     jp z, .ChangeToSolved
     call WaitVBlank
     jr PlayingLoop
-    
-    
-DEF SOLVED_POSITION EQU TILEMAP1 + 32 * 3 + 7
-DEF SOLVED_LENGTH EQU 6
 
 .ChangeToSolved:; put the "Solved" message to the screen and turned to the solved loop
     call WaitVBlank
@@ -143,7 +185,7 @@ DEF SOLVED_LENGTH EQU 6
     call CopyLineToBackground
     jr SolvedLoop
   
-    
+
 SolvedLoop:
     call readKeys
     ld a,c
@@ -160,8 +202,8 @@ SolvedLoop:
     
     call WaitVBlank
     jr SolvedLoop
+
 .nextLevel:
-    
     ld a,[currentLevel]
     inc a
     ld [currentLevel],a
@@ -170,7 +212,8 @@ SolvedLoop:
     cp 5
     jr z,.ChangeToEnd
     jp InitLevel
-.ChangeToEnd:
+
+.ChangeToEnd:;draw the summary moves, cahnge to the title screen, and change the scroll y to the end screen
     call DrawSummaryMoves
     ld a, END_SCROLL_Y
     ld [rSCY],a
@@ -184,6 +227,7 @@ EndLoop:
     jp nz,.ChangeToTitle
     call WaitVBlank
     jr EndLoop
+
 .ChangeToTitle:
     call WaitVBlank
     ld a, 0
@@ -191,7 +235,8 @@ EndLoop:
     ld [moveOverflow],a
     ld [rSCY],a
     jp TitleLoop
-ReturnToTitle:
+
+ReturnToTitle:;change to the title screen, and reset the move count and overflow count
   ld a,0
   ld [moveCount],a
   ld [moveOverflow],a
@@ -207,33 +252,37 @@ SECTION "Functions", ROM0
 InitTitleAndEndScreens:
     ld hl, TILEMAP0
     call ResetBackground
-    ld hl, TILEMAP0
-    ld bc, 230
-    add hl, bc
+
+    ; Title screen
+    ld hl, TITLE1_POSITION
     ld de, title1
-    ld b, 7
+    ld b, TITLE1_LENGTH
     call CopyLineToBackground
-    ld bc, 57
-    add hl, bc
+
+    ld hl, TITLE2_POSITION
     ld de, title2
-    ld b, 6
+    ld b, TITLE2_LENGTH
     call CopyLineToBackground
-    ld bc, 57+32+28+3
-    add hl, bc
-    ld de,line_PRESS_START
-    ld b,12
+
+    ld hl, PRESS_START_POSITION
+    ld de, line_PRESS_START
+    ld b, PRESS_START_LENGTH
     call CopyLineToBackground
-    ld hl,END_MAP + 4 * 32 + 2
-    ld de,line_ALL_CLEAR
-    ld b,16
+
+    ; End screen
+    ld hl, ALL_CLEAR_POSITION
+    ld de, line_ALL_CLEAR
+    ld b, ALL_CLEAR_LENGTH
     call CopyLineToBackground
-    ld hl,END_MAP + 8 * 32 + 4
-    ld de,line_SUMMARY_MOVES
-    ld b,11
+
+    ld hl, SUMMARY_MOVES_POSITION
+    ld de, line_SUMMARY_MOVES
+    ld b, SUMMARY_MOVES_LENGTH
     call CopyLineToBackground
-    ld hl,END_MAP + 14 * 32 + 3
-    ld de,line_RETURN_TITLE
-    ld b,14
+
+    ld hl, RETURN_TITLE_POSITION
+    ld de, line_RETURN_TITLE
+    ld b, RETURN_TITLE_LENGTH
     call CopyLineToBackground
     ret
 
@@ -244,12 +293,8 @@ InitializeGame:
     call CopyLineToBackground
     ret
 
-; 从第 16 行开始显示结算页，底部两行回绕到标题页顶部的空白区。
-DEF END_SCROLL_Y EQU 16 * 8
-DEF END_MAP EQU TILEMAP0 + 32 * (END_SCROLL_Y / 8)
-
 DrawSummaryMoves:
-    ; B、C、D 分别保存百位、十位、个位的图块编号。
+    ; B, C and D hold the tile IDs for hundreds, tens and ones.
     ld a,[moveCount]
     ld bc,0
 .hundreds:
@@ -265,7 +310,7 @@ DrawSummaryMoves:
     inc c
     jr .tens
 .ones:
-    ; 固定显示三位，数字 0 使用图块 10，图块 0 是空格。
+    ; Always show three digits. Tile 10 represents zero and tile 0 is blank.
     and a
     jr nz,.saveOnes
     ld a,10
@@ -281,7 +326,7 @@ DrawSummaryMoves:
     jr nz,.draw
     ld c,10
 .draw:
-    ; 每次覆盖四格，清除上一局的数字和加号。
+    ; Overwrite all four tiles to clear the previous count and plus sign.
     call WaitVBlank
     ld hl,END_MAP + 10 * 32 + 8
     ld a,b
@@ -299,14 +344,6 @@ DrawSummaryMoves:
     ret
 
 ; --- Level setup and puzzle state ---
-
-; The visible screen is 20 x 18 tiles. Each puzzle piece occupies 2 x 2 tiles.
-DEF LEVEL1_X EQU 10 - 2
-DEF LEVEL1_Y EQU 9 - 2
-DEF LEVEL2_X EQU 10 - 3
-DEF LEVEL2_Y EQU 9 - 3
-DEF LEVEL3_X EQU 10 - 4
-DEF LEVEL3_Y EQU 9 - 4
 
 ResetLevel1:;back to the start of level1 except the background
     ld a,1
@@ -444,22 +481,22 @@ CheckSolved:;z if Solved, nz if not Solved
 ; --- Level 4 generation ---
 
 GenerateRandomLevel4:
-    ; 先设好 4x4 棋盘尺寸（后面借用 CheckMove 时需要）
+    ; Set the board size to 4x4 before calling CheckMove.
     ld a,4
     ld [boardSize],a
     ld a,16
     ld [cellCount],a
 
-    ; 1) 从第三关的初始布局开始打乱
+    ; 1) Start with the initial layout for level 3.
     ld hl,puzzle
     ld de,level3
     call CopyLevel
 
-    ; 2) 第 3 关初始布局的空格就在右下角（下标 15）
+    ; 2) The blank starts in the bottom-right corner (index 15).
     ld a,15
     ld [emptyIndex],a
 
-    ; 3) 用 DIV 和已走步数混合做种子；若恰好是 0，给个非零初值
+    ; 3) Mix DIV with the move count and use a nonzero fallback seed.
     ld a,[rDIV]
     ld b,a
     ld a,[moveCount]
@@ -470,7 +507,7 @@ GenerateRandomLevel4:
 .seed_ok
     ld [randState],a
 
-    ; 4) 先乱走 200 步
+    ; 4) Shuffle the board with 200 random moves.
     ld a,200
     ld [shuffleStepsLeft],a
 .shuffle
@@ -480,13 +517,13 @@ GenerateRandomLevel4:
     ld [shuffleStepsLeft],a
     jr nz,.shuffle
 
-    ; 5) 强制把空格推到右下角。
-    ;    按键方向是数字块的移动方向，所以：
-    ;    让空格右移要按“左”，让空格下移要按“上”。
+    ; 5) Move the blank to the bottom-right corner.
+    ;    Each button indicates the direction the numbered tile moves.
+    ;    Press Left to move the blank right and Up to move it down.
     ld a,5
     ld [shuffleStepsLeft],a
 .force_right
-    ld a,%00100000          ; 左：右边的块滑入空格，空格右移
+    ld a,%00100000          ; Left slides the tile on the right into the blank.
     ld [current],a
     call TryApplyMove
     ld a,[shuffleStepsLeft]
@@ -497,7 +534,7 @@ GenerateRandomLevel4:
     ld a,5
     ld [shuffleStepsLeft],a
 .force_down
-    ld a,%01000000          ; 上：下面的块滑入空格，空格下移
+    ld a,%01000000          ; Up slides the tile below into the blank.
     ld [current],a
     call TryApplyMove
     ld a,[shuffleStepsLeft]
@@ -505,20 +542,20 @@ GenerateRandomLevel4:
     ld [shuffleStepsLeft],a
     jr nz,.force_down
 
-    ; 6) 空格已在 15；如果恰好是终局，用固定的角上 4 步循环打破它：
-    ;    右、下、左、上。四步是合法滑动，最后空格仍在 15，但棋盘一定不再是终局。
+    ; 6) If the board is solved, cycle the corner tiles with four moves.
+    ;    Right, Down, Left, Up leaves the board unsolved with the blank at index 15.
     call CheckSolved
     jr nz,.done
-    ld a,%00010000          ; 右
+    ld a,%00010000          ; Right
     ld [current],a
     call TryApplyMove
-    ld a,%10000000          ; 下
+    ld a,%10000000          ; Down
     ld [current],a
     call TryApplyMove
-    ld a,%00100000          ; 左
+    ld a,%00100000          ; Left
     ld [current],a
     call TryApplyMove
-    ld a,%01000000          ; 上
+    ld a,%01000000          ; Up
     ld [current],a
     call TryApplyMove
 .done
@@ -527,34 +564,34 @@ GenerateRandomLevel4:
     call CopyLevel
     ret
 
-; 随机做一步合法滑动：用 CheckMove 判断方向是否走得通，用 SwapTile 完成交换
+; Pick a legal move with CheckMove and apply it with SwapTile.
 MakeRandomMove:
 .pick
-    call NextRandomDirection          ; A = 0..3（0 上、1 下、2 左、3 右）
+    call NextRandomDirection          ; A = 0 (Up), 1 (Down), 2 (Left) or 3 (Right)
     cp 0
     jr z,.up
     cp 1
     jr z,.down
     cp 2
     jr z,.left
-    ld a,%00010000              ; 右：current 的 bit 4
+    ld a,%00010000              ; Right (bit 4 of current)
     jr .go
 .up
-    ld a,%01000000              ; 上：bit 6
+    ld a,%01000000              ; Up (bit 6)
     jr .go
 .down
-    ld a,%10000000              ; 下：bit 7
+    ld a,%10000000              ; Down (bit 7)
     jr .go
 .left
-    ld a,%00100000              ; 左：bit 5
+    ld a,%00100000              ; Left (bit 5)
 .go
     ld [current],a
-    call CheckMove                ; 合法：进位=1、B=来源下标、C=旧空格下标
-    jr nc,.pick                 ; 不合法：换个方向重试
-    call SwapTile               ; 交换并更新 emptyIndex
+    call CheckMove                ; Carry set on success, B = source index, C = old blank index
+    jr nc,.pick                 ; Retry with another direction if the move is invalid.
+    call SwapTile               ; Swap tiles and update emptyIndex.
     ret
 
-; 8 位 LFSR（周期 255），返回 0..3 的方向
+; Use an 8-bit LFSR with period 255 to return a direction from 0 to 3.
 NextRandomDirection:
     ld a,[randState]
     sla a
@@ -897,7 +934,7 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
     pop bc
     push bc ; Save both indices for the final redraw.
 
-    ; First sprite tile ID = PUZZLE_TOP。
+    ; First sprite tile ID = PUZZLE_TOP.
     ld a, c
     ld hl,puzzle
     ld d,0
@@ -1267,7 +1304,6 @@ BoardEdges:
 
 TilesEnd:
 
-DEF PUZZLE_TOP EQU 38
 DEF EDGE_TILE EQU (BoardEdges - Tiles) / 8
 
 

@@ -15,7 +15,7 @@ The `readKeys` routine compares each button’s current and previous states to d
 | State | Assembly label | Behaviour |
 | --- | --- | --- |
 | Title | `TitleLoop` | The game starts on the title screen. Pressing **START** sets the level to 1 and enters Level Initialization. |
-| Level Initialization | `InitLevel` | The game clears the puzzle area, disables undo, and loads the starting board for the selected level. It then enters Playing automatically. |
+| Level Initialization | `InitLevel` | The game disables undo, initializes `puzzle` with the level’s starting layout, draws the board, and enters Playing. |
 | Playing | `PlayingLoop` | The **D-pad** slides a tile into the empty space. **A** undoes only the most recent move. After an undo, the player must make another valid move before using **A** again. **B** restarts the current level via Level Initialization. **START** returns to Title. When `CheckSolved` finds the tiles in ascending order with the empty space at the bottom right, the game enters Level Solved. |
 | Level Solved | `SolvedLoop` | The game displays “SOLVED”. After levels 1–3, **A** increments `currentLevel` and returns to Level Initialization. After level 4, **A** opens Game Completed. **B** restarts the current level via Level Initialization. **START** returns to Title. |
 | Game Completed | `EndLoop` | The game displays the total move count. **START** returns to Title. |
