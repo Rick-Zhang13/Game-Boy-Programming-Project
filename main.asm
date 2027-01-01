@@ -478,6 +478,65 @@ CheckSolved:;z if Solved, nz if not Solved
   jr nz,.loop
   ret
 
+; --- Puzzle cleanup and board edges ---
+
+ClearPuzzleArea:
+    call ClearSolved
+    ; Clear the largest board area, including all smaller boards.
+    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
+    ld de,32-9
+    ld a,0
+    ld b,9
+    ld c,9
+.clearTiles:
+    ld [hl+],a
+    dec b
+    jr nz,.clearTiles
+    add hl,de
+    ld b,9
+    dec c
+    jr nz,.clearTiles
+    ret
+
+; Call during VBlank. Tile 0 is a space.
+ClearSolved:
+    ld hl,SOLVED_POSITION
+    ld b,6
+    ld a,0
+.clearText:
+    ld [hl+],a
+    dec b
+    jr nz,.clearText
+    ret
+
+DrawBoardEdges: ; Cells share their top and left strokes. Finish the right and bottom.
+    ld a,[puzzleBase]
+    ld l,a
+    ld h,HIGH(TILEMAP1)
+    ld a,[boardSize]
+    ld b,a
+    ld c,a
+    add a,a
+    add a,l
+    ld l,a
+    ld de,32
+.right:
+    ld [hl],EDGE_TILE
+    add hl,de
+    ld [hl],EDGE_TILE + 1
+    add hl,de
+    dec b
+    jr nz,.right
+    ld [hl],EDGE_TILE + 4
+.bottom:
+    dec hl
+    ld [hl],EDGE_TILE + 3
+    dec hl
+    ld [hl],EDGE_TILE + 2
+    dec c
+    jr nz,.bottom
+    ret
+
 ; --- Level 4 generation ---
 
 GenerateRandomLevel4:
@@ -496,27 +555,15 @@ GenerateRandomLevel4:
     ld a,15
     ld [emptyIndex],a
 
-    ; 3) Make exactly 300 random-direction attempts. An illegal attempt is
-    ;    skipped, but still consumes one counter tick (no retry).
-    ;    300 = $012C is stored in a 16-bit counter: low byte $2C, high byte 1.
-    ld a,300 & $FF
+    ; 3) Make 255 random-direction attempts. An illegal direction still
+    ;    consumes one attempt; there is no retry.
+    ld a,255
     ld [shuffleStepsLeft],a
-    ld a,300 >> 8
-    ld [shuffleStepsLeftHi],a
 .shuffle
     call MakeRandomMove
-    ; Decrement the 16-bit attempt counter (high:low).
     ld a,[shuffleStepsLeft]
-    sub 1
+    dec a
     ld [shuffleStepsLeft],a
-    ld a,[shuffleStepsLeftHi]
-    sbc 0
-    ld [shuffleStepsLeftHi],a
-    ; Continue while either byte of the counter is nonzero.
-    or a
-    jr nz,.shuffle
-    ld a,[shuffleStepsLeft]
-    or a
     jr nz,.shuffle
 
     ; 4) Force the blank to the bottom-right corner.
@@ -546,7 +593,6 @@ GenerateRandomLevel4:
 
     ; 5) The blank is now at index 15. If the board is solved, apply the fixed
     ;    legal four-move cycle Right, Down, Left, Up to break the solved state.
-    ;    The blank returns to index 15 after the four moves.
     call CheckSolved
     jr nz,.done
     ld a,%00010000          ; Right
@@ -616,20 +662,7 @@ RandomByte:
     xor [hl]
     ret
 
-; Player movement and move count
-
-UndoMove: ; Undo the last move if canUndo is set.
-    ld a,[canUndo]
-    or a
-    ret z
-    ld a,[undoDirection]
-    ld [current],a
-    call Animove ; Replay the saved direction through the normal slide routine.
-    ld a,0
-    ld [canUndo],a
-    call DecMoves ; Offset the increment in Animove.
-    ret
-
+; --- Player input and movement ---
 
 HandleMoveInput: ; Dispatch directional input from current.
     ld a,[current]
@@ -648,7 +681,7 @@ Animove: ; Apply a valid move, record its inverse and animate it.
     jr nz,.undoRight
     bit 6,a
     jr nz,.undoDown
-    ld a,%01000000
+    ld a,%01000000  ; undoUp
     jr .end
 .undoLeft:
     ld a,%100000
@@ -768,87 +801,7 @@ SwapTile: ; Move puzzle[B] into empty cell C. Preserves BC for animation.
     ld [emptyIndex],a ; The source is now empty.
     ret
 
-IncMoves:
-  ld a,[moveOverflow]
-  and a
-  ret nz
-  ld a,[moveCount]
-  inc a
-  jr z,.overflow
-  ld [moveCount],a
-  ret
-.overflow:
-  ld a,1
-  ld [moveOverflow],a
-  ret
-
-DecMoves:
-  ld a,[moveOverflow]
-  and a
-  ret nz
-  ld a,[moveCount]
-  dec a
-  ld [moveCount],a
-  ret
-
 ; --- Puzzle rendering ---
-
-ClearPuzzleArea:
-    call ClearSolved
-    ; Clear the largest board area, including all smaller boards.
-    ld hl,TILEMAP1 + LEVEL3_Y * 32 + LEVEL3_X
-    ld de,32-9
-    ld a,0
-    ld b,9
-    ld c,9
-.clearTiles:
-    ld [hl+],a
-    dec b
-    jr nz,.clearTiles
-    add hl,de
-    ld b,9
-    dec c
-    jr nz,.clearTiles
-    ret
-
-; Call during VBlank. Tile 0 is a space.
-ClearSolved:
-    ld hl,SOLVED_POSITION
-    ld b,6
-    ld a,0
-.clearText:
-    ld [hl+],a
-    dec b
-    jr nz,.clearText
-    ret
-
-DrawBoardEdges: ; Cells share their top and left strokes. Finish the right and bottom.
-    ld a,[puzzleBase]
-    ld l,a
-    ld h,HIGH(TILEMAP1)
-    ld a,[boardSize]
-    ld b,a
-    ld c,a
-    add a,a
-    add a,l
-    ld l,a
-    ld de,32
-.right:
-    ld [hl],EDGE_TILE
-    add hl,de
-    ld [hl],EDGE_TILE + 1
-    add hl,de
-    dec b
-    jr nz,.right
-    ld [hl],EDGE_TILE + 4
-.bottom:
-    dec hl
-    ld [hl],EDGE_TILE + 3
-    dec hl
-    ld [hl],EDGE_TILE + 2
-    dec c
-    jr nz,.bottom
-    ret
 
 DrawPuzzle: ; Wait for VBlank and draw the full board.
     call DrawBoardEdges
@@ -925,7 +878,6 @@ DrawCellAtHL: ; In: A = puzzle value, HL = top-left tile address. Preserves BC.
     add a,a
     add a,PUZZLE_TOP
 
-
     ; Tile offsets: 0, 1 on top and 2, 3 below.
     ld [hl+],a
     inc a
@@ -938,7 +890,7 @@ DrawCellAtHL: ; In: A = puzzle value, HL = top-left tile address. Preserves BC.
     ld [hl],a
     ret
 
-; --- Sprite animation and OAM ---
+; --- Sliding animation ---
 
 AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direction.
     call WaitVBlank
@@ -947,25 +899,17 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
     pop bc
     push bc ; Save both indices for the final redraw.
 
-    ; First sprite tile ID = PUZZLE_TOP.
-    ld a, c
+    ; E = first sprite tile ID = PUZZLE_TOP + 4 * puzzle[C].
     ld hl,puzzle
     ld d,0
-    ld e,a
+    ld e,c
     add hl,de
     ld a,[hl]
     add a,a
     add a,a
     add a,PUZZLE_TOP
-    ld hl,STARTOF(OAM) + 2 ; First sprite tile ID at OAM offset 2.
-REPT 4
-    ld [hl],a
-    inc a
-    inc hl
-    inc hl
-    inc hl
-    inc hl
-ENDR
+    ld e,a
+
     ld a, [boardSize]
     ld c, a ; C = board width N.
     ld a, [originY]
@@ -991,38 +935,32 @@ ENDR
     ld a, [originX]
     add a, c
     ld c, a ; C = X, D = Y.
-    ; Sprite offsets: (0,0), (8,0), (0,8), (8,8).
-    ld hl,STARTOF(OAM) ; OAM entry order: Y, X, tile ID, attributes.
-    ld a, d
-    ld [hl+], a
-    ld a, c
-    ld [hl+], a
-    inc hl
-    inc hl
-
-    ld a, d
-    ld [hl+], a
-    ld a, c
-    add a, 8
-    ld [hl+], a
-    inc hl
+    ld hl,STARTOF(OAM)
+    ; Write two rows of two sprites. Preserve each attribute byte.
+REPT 2
+    ld a,d
+    ld [hl+],a
+    ld a,c
+    ld [hl+],a
+    ld a,e
+    ld [hl+],a
+    inc e
     inc hl
 
-    ld a, d
-    add a, 8
-    ld [hl+], a
-    ld a, c
-    ld [hl+], a
-    inc hl
+    ld a,d
+    ld [hl+],a
+    ld a,c
+    add a,8
+    ld [hl+],a
+    ld a,e
+    ld [hl+],a
+    inc e
     inc hl
 
-    ld a, d
-    add a, 8
-    ld [hl+], a
-    ld a, c
-    add a, 8
-    ld [hl+], a
-    inc hl
+    ld a,d
+    add a,8
+    ld d,a
+ENDR
     call DrawPuzzleCell ; B still holds the source index.
     ld a,[current]
     bit 4,a
@@ -1088,6 +1026,43 @@ ENDR
     dec c
     jr nz,.moveLoop
     jp .finish
+
+; --- Undo and move counter ---
+
+UndoMove: ; Undo the last move if canUndo is 1.
+    ld a,[canUndo]
+    or a
+    ret z
+    ld a,[undoDirection]
+    ld [current],a
+    call Animove ; Replay the saved direction through the normal slide routine.
+    ld a,0
+    ld [canUndo],a
+    call DecMoves ; Offset the increment in Animove.
+    ret
+
+IncMoves:
+  ld a,[moveOverflow]
+  and a
+  ret nz
+  ld a,[moveCount]
+  inc a
+  jr z,.overflow
+  ld [moveCount],a
+  ret
+.overflow:
+  ld a,1
+  ld [moveOverflow],a
+  ret
+
+DecMoves:
+  ld a,[moveOverflow]
+  and a
+  ret nz
+  ld a,[moveCount]
+  dec a
+  ld [moveCount],a
+  ret
 
 ResetOAM:
 ; Clear 40 hardware sprites starting at HL. OAM
@@ -1351,5 +1326,10 @@ SECTION "Variables", WRAM0
     
     level4StartBoard:DS 16
     emptyIndex: DS 1
-    shuffleStepsLeft: DS 1      ; low byte of the 16-bit attempt counter
-    shuffleStepsLeftHi: DS 1    ; high byte of the 16-bit attempt counter
+
+; RandomByte XORs L, the low byte of shuffleStepsLeft's address, into the
+; random byte. The 255-attempt analysis assumes that byte is $CD, so pin
+; the counter at $C0CD instead of letting its address move with the other
+; variables.
+SECTION "RandomCounter", WRAM0[$C0CD]
+    shuffleStepsLeft: DS 1 ; remaining random-direction attempts (255..1)
