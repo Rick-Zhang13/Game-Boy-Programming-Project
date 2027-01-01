@@ -539,24 +539,23 @@ DrawBoardEdges: ; Cells share their top and left strokes. Finish the right and b
 
 ; --- Level 4 generation ---
 
+; GenerateRandomLevel4 - generate the Level 4 start layout and save it in level4StartBoard.
+; Input registers: none.
 GenerateRandomLevel4:
-    ; Set the board size to 4x4 before calling CheckMove.
+
     ld a,4
     ld [boardSize],a
     ld a,16
     ld [cellCount],a
 
-    ; 1) Start with the initial layout for level 3.
     ld hl,puzzle
     ld de,level3
     call CopyLevel
 
-    ; 2) The blank starts in the bottom-right corner (index 15).
     ld a,15
     ld [emptyIndex],a
 
-    ; 3) Make 255 random-direction attempts. An illegal direction still
-    ;    consumes one attempt; there is no retry.
+    ; Make 255 attempts; an illegal direction still consumes one attempt (no retry).
     ld a,255
     ld [shuffleStepsLeft],a
 .shuffle
@@ -566,13 +565,11 @@ GenerateRandomLevel4:
     ld [shuffleStepsLeft],a
     jr nz,.shuffle
 
-    ; 4) Force the blank to the bottom-right corner.
-    ;    The direction bits describe tile movement: to move the blank right,
-    ;    move a tile left; to move the blank down, move a tile up.
+    ; Force the blank to index 15: move a tile left/up to move the blank right/down.
     ld a,5
     ld [shuffleStepsLeft],a
 .force_right
-    ld a,%00100000          ; Left slides the tile on the right into the blank.
+    ld a,%00100000
     ld [current],a
     call TryApplyMove
     ld a,[shuffleStepsLeft]
@@ -583,7 +580,7 @@ GenerateRandomLevel4:
     ld a,5
     ld [shuffleStepsLeft],a
 .force_down
-    ld a,%01000000          ; Up slides the tile below into the blank.
+    ld a,%01000000
     ld [current],a
     call TryApplyMove
     ld a,[shuffleStepsLeft]
@@ -591,20 +588,19 @@ GenerateRandomLevel4:
     ld [shuffleStepsLeft],a
     jr nz,.force_down
 
-    ; 5) The blank is now at index 15. If the board is solved, apply the fixed
-    ;    legal four-move cycle Right, Down, Left, Up to break the solved state.
+    ; If solved, a fixed legal 4-move cycle leaves the blank at 15 and breaks the solution.
     call CheckSolved
     jr nz,.done
-    ld a,%00010000          ; Right
+    ld a,%00010000
     ld [current],a
     call TryApplyMove
-    ld a,%10000000          ; Down
+    ld a,%10000000
     ld [current],a
     call TryApplyMove
-    ld a,%00100000          ; Left
+    ld a,%00100000
     ld [current],a
     call TryApplyMove
-    ld a,%01000000          ; Up
+    ld a,%01000000
     ld [current],a
     call TryApplyMove
 .done
@@ -613,39 +609,38 @@ GenerateRandomLevel4:
     call CopyLevel
     ret
 
-; Make one random-direction attempt. If the direction is illegal, return
-; without changing the board; the caller decides how many attempts to make.
+; MakeRandomMove - make one random-direction attempt; an illegal attempt leaves the board unchanged.
+; Input registers: none.
 MakeRandomMove:
 .pick
-    call NextRandomDirection          ; A = 0 (Up), 1 (Down), 2 (Left) or 3 (Right)
+    call NextRandomDirection
     cp 0
     jr z,.up
     cp 1
     jr z,.down
     cp 2
     jr z,.left
-    ld a,%00010000              ; Right (bit 4 of current)
+    ld a,%00010000
     jr .go
 .up
-    ld a,%01000000              ; Up (bit 6)
+    ld a,%01000000
     jr .go
 .down
-    ld a,%10000000              ; Down (bit 7)
+    ld a,%10000000
     jr .go
 .left
-    ld a,%00100000              ; Left (bit 5)
+    ld a,%00100000
 .go
     ld [current],a
-    call CheckMove                ; Carry set on success, B = source index, C = old blank index
-    jr nc,.done_once            ; Illegal: leave the board unchanged.
-    call SwapTile               ; Swap tiles and update emptyIndex.
+    call CheckMove
+    jr nc,.done_once
+    call SwapTile
 .done_once
     ret
 
-; Return a random direction in A (0=up, 1=down, 2=left, 3=right).
-; RandomByte mixes B, L and [HL] with rDIV. Here B=emptyIndex and
-; HL=&shuffleStepsLeft; L is the low address byte and [HL] is the
-; remaining attempt count.
+; NextRandomDirection - get a random direction.
+; Input registers: none.
+; Output: A = 0..3 (0=up, 1=down, 2=left, 3=right).
 NextRandomDirection:
     ld a,[emptyIndex]
     ld b,a
@@ -654,7 +649,9 @@ NextRandomDirection:
     and 3
     ret
 
-; Return a random byte in A: rDIV XOR B XOR L XOR [HL].
+; RandomByte - return A = rDIV XOR B XOR L XOR [HL].
+; Input registers: B = first value; HL = pointer to the second value, so L = low byte of HL.
+; Output: A = random byte.
 RandomByte:
     ld a,[rDIV]
     xor b
