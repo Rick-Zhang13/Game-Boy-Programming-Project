@@ -41,8 +41,21 @@ DEF LEVEL2_Y EQU 9 - 3
 DEF LEVEL3_X EQU 10 - 4
 DEF LEVEL3_Y EQU 9 - 4
 
-; --- Tiles ---
-DEF PUZZLE_TOP EQU 38
+; --- Board edges ---
+DEF EDGE_TILE EQUS "((BoardEdges - Tiles) / 8)" ; Defer evaluation until both tile labels are known.
+
+; --- movement, puzzle rendering, animation and undo ---
+DEF RIGHT_BIT           EQU %00010000
+DEF LEFT_BIT            EQU %00100000
+DEF UP_BIT              EQU %01000000
+DEF DOWN_BIT            EQU %10000000
+
+DEF PUZZLE_TOP          EQU 38
+DEF CELL_SIZE_PX        EQU 2 * TILE_WIDTH
+DEF SLIDE_STEP_DISTANCE EQU 2
+DEF SLIDE_STEPS         EQU CELL_SIZE_PX / SLIDE_STEP_DISTANCE
+DEF SLIDE_AXIS_CHOOSE_Y EQU 0
+DEF SLIDE_AXIS_CHOOSE_X EQU 1
 
 ; ==============================
 ; Character mapping
@@ -662,81 +675,80 @@ NextRandomDirection:
     and 3
     ret
 
-; --- Player input and movement ---
+; --- Number input and movement ---
 
-HandleMoveInput: ; Dispatch directional input from current.
-    ld a,[current]
-    and $F0 ; Only direction bits trigger a move.
+HandleMoveInput: ; In: current = key mask. Dispatch bits 4-7. Out: Z = 1 if no direction, otherwise jump to Animove.
+    ld a, [current]
+    and %11110000 ; Mask non-direction bits.
     ret z
-    jp Animove
+;   jp Animove
 
-Animove: ; Apply a valid move, record its inverse and animate it.
+Animove: ; In: current = direction mask. Check validness, update movement inf and prepare animation move. Out: On success, update puzzle, undoDirection, canUndo and move count.
     call TryApplyMove
     ret nc ; Invalid moves leave the board and undo state unchanged.
-    ld a,[current]
+    ld a, [current]
     ; Match CheckMove's priority when several buttons are pressed.
-    bit 4,a
-    jr nz,.undoLeft
-    bit 5,a
-    jr nz,.undoRight
-    bit 6,a
-    jr nz,.undoDown
-    ld a,%01000000  ; undoUp
+    bit 4, a
+    jr nz, .undoLeft
+    bit 5, a
+    jr nz, .undoRight
+    bit 6, a
+    jr nz, .undoDown
+    ld a, UP_BIT ; undoUp
     jr .end
 .undoLeft:
-    ld a,%100000
+    ld a, LEFT_BIT
     jr .end
 .undoRight:
-    ld a,%10000
+    ld a, RIGHT_BIT
     jr .end
 .undoDown:
-    ld a,%10000000
+    ld a, DOWN_BIT
 
 .end:
-    ld [undoDirection],a
-    ld a,1
-    ld [canUndo],a
+    ld [undoDirection], a
+    ld a, 1
+    ld [canUndo], a
     call AnimateTileSlide ; B = source index, C = destination index.
     call IncMoves
     ret
 
-TryApplyMove: ; In: current. On success, carry set, B = source, C = destination.
+TryApplyMove: ; In: current = direction mask. See validness and swap. Out: Success: carry = 1, B = source index, C = destination index. Failure: carry = 0.
     call CheckMove
     ret nc
     call SwapTile
     xor a
-    cp 1 ; Comparing 0 with 1 sets carry after SwapTile.
+    cp 1 ; 0 < 1, so carry = 1 after SwapTile, protects flag.
     ret
 
-CheckMove: ; In: current. Carry set if valid, with B = source and C = empty index.
-    ld a,[boardSize]
-    ld d,a
-    ld a,[emptyIndex]
-    ld c,a ; C = empty index P, D = board width N.
+CheckMove: ; In: current, emptyIndex, boardSize, cellCount. Check bounds that validness. Out: Valid: carry = 1, B = source index, C = empty index. Invalid: carry = 0.
+    ld a, [boardSize] ; N = boardSize
+    ld d, a
+    ld a, [emptyIndex] ; P = emptyIndex
+    ld c, a
 .column: ; Compute P mod N by repeated subtraction.
     cp d
-    jr c,.ready
+    jr c, .ready
     sub d
     jr .column
 .ready:
-    ld e,a ; E = empty column.
-    ld a,[current]
-    bit 4,a
-    jr nz,.moveRight
-    bit 5,a
-    jr nz,.moveLeft
-    bit 6,a
-    jr nz,.moveUp
-    bit 7,a
-    jr nz,.moveDown
+    ld e, a ; E = empty column.
+    ld a, [current]
+    bit 4, a
+    jr nz, .moveRight
+    bit 5, a
+    jr nz, .moveLeft
+    bit 6, a
+    jr nz, .moveUp
+    bit 7, a
+    jr nz, .moveDown
     jr .invalid
 
-.moveRight: ; Source = P - 1 if P mod N != 0.
+.moveRight: ; Source index = P - 1, valid if P mod N != 0.
     ld a, e
     or a
-    jp nz, .validRight
-    jp .invalid
-.validRight:
+    jp z, .invalid
+
     ld a, c
     dec a
     ld b, a
@@ -746,83 +758,81 @@ CheckMove: ; In: current. Carry set if valid, with B = source and C = empty inde
     ld a, e
     inc a
     cp d
-    jr c, .validLeft
-    jp .invalid
-.validLeft:
+    jp nc, .invalid
+
     ld a, c
     inc a
     ld b, a
     jp .valid
 
 .moveUp: ; Source = P + N if P < N*N - N.
-    ld a,[cellCount]
+    ld a, [cellCount]
     sub d
     cp c
     jp c, .invalid
     jp z, .invalid
-.validUp:
+
     ld a, c
     add a, d
-    ld b,a
+    ld b, a
     jr .valid
 
 .moveDown: ; Source = P - N if P >= N.
-    ld a,c
+    ld a, c
     cp d
     jr c, .invalid
-.validDown:
+
     ld a, c
     sub a, d
-    ld b,a
-    jr .valid
-.valid: ; Set carry.
+    ld b, a
+;   jr .valid
+.valid: ; carry = 1.
     xor a
     cp 1
     ret
-.invalid: ; Clear carry.
+.invalid: ; carry = 0.
     and a
     ret
 
-SwapTile: ; Move puzzle[B] into empty cell C. Preserves BC for animation.
-    ld hl,puzzle
-    ld d,0
-    ld e,b
-    add hl,de            ; HL = puzzle + B
+SwapTile: ; In: B = source index, C = empty index. Move puzzle[B] to puzzle[C]. Out: puzzle[B] = 0, emptyIndex = B, BC unchanged.
+    ld hl, puzzle
+    ld d, 0
+    ld e, b
+    add hl, de ; HL = puzzle + B
     push hl
-    ld hl,puzzle
-    ld e,c
-    add hl,de            ; HL = puzzle + C
+    ld hl, puzzle
+    ld e, c
+    add hl, de ; HL = puzzle + C
     pop de ; DE = source address, HL = destination address.
     ld a, [de]
-    ld [hl],a
+    ld [hl], a
     xor a
-    ld [de],a
-    ld a,b
-    ld [emptyIndex],a ; The source is now empty.
+    ld [de], a
+    ld a, b
+    ld [emptyIndex], a
     ret
 
 ; --- Puzzle rendering ---
 
-DrawPuzzle: ; Wait for VBlank and draw the full board.
+DrawPuzzle: ; In: puzzle, boardSize, puzzleBase. Draw the board and cells. Out: TILEMAP1 updated, B = C = 0.
     call DrawBoardEdges
-    ld hl,puzzle
-    ld e,l
-    ld d,h
-    ld hl,TILEMAP1
-    ld a,[puzzleBase]
-    ld b,0
-    ld c,a
-    add hl,bc
-    ld a,[boardSize]
-    ld c,a
-    ld b,a ; B = rows left, C = cells left in this row.
-    ; HL = tile map address, DE = puzzle data address.
+    ld de, puzzle
+    ld hl, TILEMAP1
+    ld a, [puzzleBase]
+    ld b, 0
+    ld c, a
+    add hl, bc
+    ld a, [boardSize]
+    ld c, a
+    ld b, a ; B = rows left, C = cells left in this row.
+; DE = address of the current puzzle value in WRAM
+; HL = address of the current cell in the VRAM tile map    
     call WaitVBlank
 .line:
-    push hl             ; Save the start of this puzzle row
+    push hl ; Save the start of this puzzle row
 .cell:
     push hl
-    ld a,[de]
+    ld a, [de]
     inc de
     push de
     call DrawCellAtHL ; A = puzzle value, HL = top-left tile address.
@@ -831,84 +841,80 @@ DrawPuzzle: ; Wait for VBlank and draw the full board.
     inc hl
     inc hl ; Advance two tile columns.
     dec c
-    jr nz,.cell
-    pop hl              ; Restore the row start before advancing
+    jr nz, .cell
+    pop hl ; Restore the row start before advancing
     dec b
     ret z
-    ld a,[boardSize]
-    ld c,a
+    ld a, [boardSize]
+    ld c, a
     push de
-    ld de,64 ; Each puzzle row spans two 32-tile rows.
-    add hl,de
+    ld de, TILEMAP_WIDTH * 2 ; Each puzzle row spans two 32-tile rows.
+    add hl, de
     pop de
     jr .line
 
-DrawPuzzleCell: ; In: B = cell index. Call during VBlank. Overwrites BC.
-    ld hl,puzzle
-    ld d,0
-    ld e,b
-    add hl,de
-    ld a,[hl]
-    ld b,a ; B = puzzle value.
-    ld a,[boardSize]
-    ld c,a ; C = board width.
-    ld a,[puzzleBase]
+DrawPuzzleCell: ; In: B = cell index. Redraw one cell during VBlank. Out: B = cell value, C = board width, HL = bottom-right tile address.
+    ld hl, puzzle
+    ld d, 0
+    ld e, b
+    add hl, de
+    ld a, [hl]
+    ld b, a ; B = puzzle value.
+    ld a, [boardSize]
+    ld c, a ; C = board width.
+    ld a, [puzzleBase]
     ld l, a
-    ld h,HIGH(TILEMAP1) ; HL = TILEMAP1 + puzzleBase
-    ld a,e ; A = original cell index.
-    ld de,64
+    ld h, HIGH(TILEMAP1) ; HL = TILEMAP1 + puzzleBase
+    ld a, e ; A = original cell index.
+    ld de, TILEMAP_WIDTH * 2
     ; Address = TILEMAP1 + puzzleBase + 64 * row + 2 * column.
 .row: ; Add 64 per complete row.
     cp c
-    jr c,.col
+    jr c, .col
     sub c
-    add hl,de
+    add hl, de
     jr .row
 .col: ; A = column index.
-    add a,a
-    ld e,a
-    add hl,de
-    ld a,b
+    add a, a
+    ld e, a
+    add hl, de
+    ld a, b
     call DrawCellAtHL ; A = puzzle value, HL = target address.
     ret
 
-DrawCellAtHL: ; In: A = puzzle value, HL = top-left tile address. Preserves BC.
+DrawCellAtHL: ; In: A = cell value, HL = top-left tile address. Write a 2x2 block. Out: A = last tile ID, HL = bottom-right tile address, DE = 31, BC unchanged.
     ; First tile ID = PUZZLE_TOP + 4 * puzzle value.
-    add a,a
-    add a,a
-    add a,PUZZLE_TOP
+    add a, a
+    add a, a
+    add a, PUZZLE_TOP
 
     ; Tile offsets: 0, 1 on top and 2, 3 below.
-    ld [hl+],a
+    ld [hl+], a
     inc a
-    ld [hl],a
-    ld de,31 ; Top-right to bottom-left: 32 - 1.
-    add hl,de
+    ld [hl], a
+    ld de, TILEMAP_WIDTH - 1
+    add hl, de
     inc a
-    ld [hl+],a
+    ld [hl+], a
     inc a
-    ld [hl],a
+    ld [hl], a
     ret
 
 ; --- Sliding animation ---
 
-AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direction.
+AnimateTileSlide: ; In: B = source index, C = destination index, current = direction mask. Slide four sprites. Out: Destination redrawn, sprites hidden, B = cell value, C = board width.
     call WaitVBlank
     push bc
-    call DrawPuzzleCell ; Redraw the emptied source cell.
-    pop bc
-    push bc ; Save both indices for the final redraw.
-
-    ; E = first sprite tile ID = PUZZLE_TOP + 4 * puzzle[C].
-    ld hl,puzzle
-    ld d,0
-    ld e,c
-    add hl,de
-    ld a,[hl]
-    add a,a
-    add a,a
-    add a,PUZZLE_TOP
-    ld e,a
+    
+    ld hl, puzzle
+    ld d, 0
+    ld e, c
+    add hl, de
+    ld a, [hl]
+    add a, a
+    add a, a
+    add a, PUZZLE_TOP
+    ld e, a ; E = first sprite tile ID = PUZZLE_TOP + 4 * puzzle[C].
 
     ld a, [boardSize]
     ld c, a ; C = board width N.
@@ -919,11 +925,11 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
 .row: ; D accumulates the Y coordinate.
     cp c
     jr c,.col
-    push af
+    ld h, a ; Save the remaining index while updating Y.
     ld a, d
-    add 16
+    add a, CELL_SIZE_PX
     ld d, a
-    pop af
+    ld a, h
     sub c
     jr .row
 .col: ; A = source column.
@@ -935,31 +941,31 @@ AnimateTileSlide: ; After SwapTile: B = source, C = destination, current = direc
     ld a, [originX]
     add a, c
     ld c, a ; C = X, D = Y.
-    ld hl,STARTOF(OAM)
+    ld hl, STARTOF(OAM)
     ; Write two rows of two sprites. Preserve each attribute byte.
 REPT 2
-    ld a,d
-    ld [hl+],a
-    ld a,c
-    ld [hl+],a
-    ld a,e
-    ld [hl+],a
+    ld a, d
+    ld [hl+], a
+    ld a, c
+    ld [hl+], a
+    ld a, e
+    ld [hl+], a
     inc e
     inc hl
 
-    ld a,d
-    ld [hl+],a
-    ld a,c
-    add a,8
-    ld [hl+],a
-    ld a,e
-    ld [hl+],a
+    ld a, d
+    ld [hl+], a
+    ld a, c
+    add a, TILE_WIDTH
+    ld [hl+], a
+    ld a, e
+    ld [hl+], a
     inc e
     inc hl
 
-    ld a,d
-    add a,8
-    ld d,a
+    ld a, d
+    add a, TILE_HEIGHT
+    ld d, a
 ENDR
     call DrawPuzzleCell ; B still holds the source index.
     ld a,[current]
@@ -988,25 +994,25 @@ ENDR
 
     ret
 .moveRight:
-    ld d, 2
-    ld e, 1
+    ld d, SLIDE_STEP_DISTANCE
+    ld e, SLIDE_AXIS_CHOOSE_X
     jr .startMove
 .moveLeft:
-    ld d, -2
-    ld e, 1
+    ld d, -SLIDE_STEP_DISTANCE
+    ld e, SLIDE_AXIS_CHOOSE_X
     jr .startMove
 .moveUp:
-    ld d, -2
-    ld e, 0
+    ld d, -SLIDE_STEP_DISTANCE
+    ld e, SLIDE_AXIS_CHOOSE_Y
     jr .startMove
 .moveDown:
-    ld d, 2
-    ld e, 0
+    ld d, SLIDE_STEP_DISTANCE
+    ld e, SLIDE_AXIS_CHOOSE_Y
 .startMove:
-    ld c,8 ; 8 steps x 2 pixels = 16 pixels.
-.moveLoop: ; C = steps left, D = signed pixel step, E = axis.
+    ld c, SLIDE_STEPS ; Move one cell.
+.moveLoop: ; C = num of steps left, D = signed pixel step, E = axis.
     ld a,[rLY]
-    cp 144
+    cp LY_VBLANK
     jr nc,.moveLoop ; Wait for the current VBlank to end.
     call WaitVBlank ; Advance once per frame.
     ld hl,STARTOF(OAM)
@@ -1027,42 +1033,40 @@ ENDR
     jr nz,.moveLoop
     jp .finish
 
-; --- Undo and move counter ---
-
-UndoMove: ; Undo the last move if canUndo is 1.
-    ld a,[canUndo]
+UndoMove: ; In: canUndo, undoDirection. Replay the inverse move if allowed. Out: On success, restore the board and clear canUndo.
+    ld a, [canUndo]
     or a
     ret z
-    ld a,[undoDirection]
-    ld [current],a
+    ld a, [undoDirection]
+    ld [current], a
     call Animove ; Replay the saved direction through the normal slide routine.
-    ld a,0
-    ld [canUndo],a
+    xor a
+    ld [canUndo], a
     call DecMoves ; Offset the increment in Animove.
     ret
 
-IncMoves:
-  ld a,[moveOverflow]
-  and a
-  ret nz
-  ld a,[moveCount]
-  inc a
-  jr z,.overflow
-  ld [moveCount],a
-  ret
+IncMoves: ; In: moveCount, moveOverflow. Count a valid move. Out: At most 255 moves stored, moveOverflow = 1 above 255.
+    ld a, [moveOverflow]
+    and a
+    ret nz
+    ld a, [moveCount]
+    inc a
+    jr z, .overflow
+    ld [moveCount], a
+    ret
 .overflow:
-  ld a,1
-  ld [moveOverflow],a
-  ret
+    ld a, 1
+    ld [moveOverflow], a
+    ret
 
-DecMoves:
-  ld a,[moveOverflow]
-  and a
-  ret nz
-  ld a,[moveCount]
-  dec a
-  ld [moveCount],a
-  ret
+DecMoves: ; In: moveCount, moveOverflow. Dec the stepcount during undo. Out: Subtract one from moveCount only if moveOverflow = 0.
+    ld a, [moveOverflow]
+    and a
+    ret nz
+    ld a, [moveCount]
+    dec a
+    ld [moveCount], a
+    ret
 
 ResetOAM:
 ; Clear 40 hardware sprites starting at HL. OAM
@@ -1292,7 +1296,6 @@ BoardEdges:
 
 TilesEnd:
 
-DEF EDGE_TILE EQU (BoardEdges - Tiles) / 8
 
 
 SECTION "Titles",ROM0
